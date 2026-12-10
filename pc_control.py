@@ -5016,16 +5016,19 @@ def run_window(app, pc):
              fg="#22c55e").pack(anchor="e", padx=10, pady=(6, 0))
     main_url = app.url_with_pin if app.tls_port else app.url_plain_pin
     url_var = tk.StringVar(value=main_url)
-    url_box = tk.Entry(link_box, textvariable=url_var, font=big, justify="left",
+    url_box = tk.Entry(link_box, textvariable=url_var,
+                       font=("Consolas", 15, "bold"), justify="left",
                        bg="#061018", fg="#7df7a8", insertbackground="#7df7a8",
-                       relief="flat", bd=10, readonlybackground="#061018")
+                       relief="flat", bd=10, state="readonly",
+                       readonlybackground="#061018")
     url_box.pack(fill="x", padx=6, pady=(0, 6))
+    url_box.xview_moveto(0)
 
     plain_var = tk.StringVar(value=app.url_plain_pin)
     tk.Label(root, text="لو المتصفح رفض الشهادة (من غير ميك):",
              font=small, bg=BG, fg="#71717a").pack(pady=(6, 0))
-    tk.Entry(root, textvariable=plain_var, font=("Consolas", 10), justify="left",
-             bg="#0b0b0d", fg="#8b8b98", relief="flat", bd=6,
+    tk.Entry(root, textvariable=plain_var, font=("Consolas", 11), justify="left",
+             bg="#0b0b0d", fg="#8b8b98", relief="flat", bd=6, state="readonly",
              readonlybackground="#0b0b0d").pack(fill="x", padx=26, pady=2)
 
     ips = all_ips()
@@ -5103,12 +5106,23 @@ def run_window(app, pc):
     except Exception:
         pass
 
-    tk.Label(root, text="الرقم السري", font=mid, bg="#0b0b0d", fg="#a1a1aa").pack(pady=(14, 0))
-    pin_var = tk.StringVar(value=app.pin)
-    tk.Label(root, textvariable=pin_var, font=big,
-             bg="#0b0b0d", fg="#facc15").pack()
-    tk.Label(root, text="الرقم ثابت، مش بيتغير لوحده. الفون بيفتكره.",
-             font=small, bg="#0b0b0d", fg="#71717a").pack()
+    pin_box = tk.Frame(root, bg="#0b0a06", highlightthickness=2,
+                       highlightbackground="#facc15", bd=0)
+    pin_box.pack(padx=26, pady=(12, 0))
+    tk.Label(pin_box, text="الرقم السري", font=neon_small, bg="#0b0a06",
+             fg="#facc15").pack(pady=(6, 0))
+    pin_var = tk.StringVar(value=str(app.pin))
+    tk.Label(pin_box, textvariable=pin_var, font=big,
+             bg="#0b0a06", fg="#ffe680").pack(padx=18, pady=(0, 6))
+    tk.Label(root, text="الرقم في اللينك وفي الكادر ده واحد. لو مختلفين، دوس تحديث.",
+             font=small, bg=BG, fg="#71717a").pack(pady=(8, 0))
+
+    def sync_pin_now():
+        v = str(app.pin)
+        pin_var.set(v)
+        url_var.set(app.url_with_pin if app.tls_port else app.url_plain_pin)
+        plain_var.set(app.url_plain_pin)
+        url_box.xview_moveto(0)
 
     def say_again():
         speak("اللينك مكتوب على الشاشة. الرقم السري " + " ".join(app.pin),
@@ -5202,8 +5216,12 @@ def run_window(app, pc):
         root.after(700, tick)
 
     tick()
-    url_box.focus_set()
-    url_box.selection_range(0, "end")
+    try:
+        root.after(200, sync_pin_now)
+        root.after(1200, sync_pin_now)
+        root.bind("<FocusIn>", lambda _e: sync_pin_now())
+    except Exception:
+        pass
     try:
         root.mainloop()
     except KeyboardInterrupt:
