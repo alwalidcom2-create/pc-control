@@ -2229,6 +2229,14 @@ class WindowsPC(object):
                      "next": "media_next", "prev": "media_prev",
                      "stop": "media_stop"}
 
+    def type_clip(self, text, send=False):
+        clipboard_set(text)
+        time.sleep(0.06)
+        self.combo("ctrl+v")
+        if send:
+            time.sleep(0.18)
+            self._tap(VK["enter"])
+
     def media(self, name):
         key = self.MEDIA_ALIASES.get(str(name).strip().lower())
         if key is None or key not in VK:
@@ -2243,6 +2251,7 @@ class NoBackend(object):
         raise ActionError("البرنامج ده متظبط لويندوز بس. النظام الحالي: %s" % sys.platform)
 
     move = click = scroll = tap = combo = type_text = open = lock = media = power = _no
+    type_clip = _no
 
 
 def make_backend():
@@ -2695,6 +2704,9 @@ def parse_command(text):
            "volume down"):
         return {"kind": "cmd", "heard": raw, "label": "الصوت أوطى",
                 "data": {"cmd": "volume_step", "delta": -8}}
+    if sub("واتس", "واتساب", "whatsapp"):
+        return {"kind": "app", "heard": raw, "app": "whatsapp",
+                "label": "بفتح واتساب"}
     if sub("مشغل الميديا", "مشغل الفيديو", "الميديا بلاير", "media player",
            "مشغل الموسيقي"):
         return {"kind": "cmd", "heard": raw, "label": "بفتح مشغل الميديا",
@@ -2735,7 +2747,47 @@ def parse_command(text):
     return {"kind": "none", "heard": raw}
 
 
+TYPE_RE = re.compile(r"(?:^|\s)(?:و\s?)?(?:اكتب|اكتبي|type|write)\s+(.+)$",
+                      re.IGNORECASE | re.DOTALL)
+SEND_RE = re.compile(r"\s*(?:و\s?)?(?:وابعت|وابعتها|وابعته|وابعتلي|and send|send it)\s*$",
+                     re.IGNORECASE)
+
+
+def _type_request(text):
+    m = TYPE_RE.search(str(text or ""))
+    if not m:
+        return None
+    body = m.group(1).strip()
+    send = False
+    m2 = SEND_RE.search(body)
+    if m2:
+        send = True
+        body = body[:m2.start()].strip()
+    if not body:
+        return None
+    return {"text": body, "send": send, "before": str(text or "")[:m.start()].strip()}
+
+
 def run_say(pc, text):
+    req = _type_request(text)
+    if req:
+        done = ""
+        if req["before"]:
+            first = parse_command(req["before"])
+            if first.get("kind") == "cmd":
+                run_action(pc, dict(first["data"]))
+                done = first.get("label", "") + " ثم "
+            elif first.get("kind") == "app":
+                hits = find_programs(first["app"])
+                if not hits:
+                    raise ActionError("مش لاقي واتساب على الكمبيوتر")
+                pc.open(hits[0])
+                done = "بفتح واتساب ثم "
+        pc.type_clip(req["text"], req["send"])
+        return {"ok": True, "heard": text,
+                "label": done + ("بكتب: " if not req["send"] else "بكتب وببعت: ") + req["text"],
+                "say": "اتكتب" if not req["send"] else "اتبعت"}
+
     sel = _selection(text)
     if sel and _CHOICES["list"] and (time.time() - _CHOICES["at"]) < 900:
         if 1 <= sel <= len(_CHOICES["list"]):
@@ -2809,6 +2861,12 @@ def run_say(pc, text):
         return {"ok": True, "heard": heard,
                 "label": "لقيت %d - قول رقم أو دوس عليه" % len(hits),
                 "choices": choices}
+    if kind == "app":
+        hits = find_programs(p["app"])
+        if not hits:
+            raise ActionError("مش لاقي واتساب على الكمبيوتر. لو مش منزل واتساب ديسكتوب نزله الأول.")
+        pc.open(hits[0])
+        return {"ok": True, "heard": heard, "label": p["label"], "say": "بيفتح"}
     if kind == "program":
         name = p["name"]
         alias = PROGRAM_ALIASES.get(ar_norm(name))
@@ -2824,6 +2882,31 @@ def run_say(pc, text):
         pc.open(name)
         return {"ok": True, "heard": heard, "label": p["label"], "say": "بيفتح"}
     return {"ok": False, "heard": heard, "error": "مش فاهم الطلب"}
+
+
+def clipboard_set(text):
+    if not IS_WIN:
+        raise ActionError("الكليبورد بيشتغل على ويندوز بس")
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+    u32 = ctypes.windll.user32
+    k32 = ctypes.windll.kernel32
+    if not u32.OpenClipboard(None):
+        raise ActionError("مش قادر أستخدم الكليبورد")
+    try:
+        u32.EmptyClipboard()
+        data = str(text)
+        size = (len(data) + 1) * 2
+        handle = k32.GlobalAlloc(GMEM_MOVEABLE, size)
+        if not handle:
+            raise ActionError("مش قادر أحجز مكان في الكليبورد")
+        ptr = k32.GlobalLock(handle)
+        ctypes.memmove(ptr, ctypes.create_unicode_buffer(data), size)
+        k32.GlobalUnlock(handle)
+        if not u32.SetClipboardData(CF_UNICODETEXT, handle):
+            raise ActionError("مش قادر أحط الكلام في الكليبورد")
+    finally:
+        u32.CloseClipboard()
 
 
 def run_action(pc, data):
