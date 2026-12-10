@@ -425,6 +425,10 @@ PHONE_UI = """<!DOCTYPE html>
   #scExit svg{width:13px;height:13px;vertical-align:-2px;margin-inline-end:5px}
   .key svg{width:20px;height:20px;display:block;pointer-events:none}
   .kico svg{pointer-events:none}
+  .cabtn{display:flex;align-items:center;justify-content:center;flex:0 0 42px;
+    border-radius:12px;background:linear-gradient(180deg,#1b1b26,#101018);
+    border:1px solid #2a2a38;color:#cfd6e4;font-size:15px;font-weight:700;
+    text-decoration:none}
 </style>
 </head>
 <body>
@@ -622,6 +626,7 @@ PHONE_UI = """<!DOCTYPE html>
           <button type="button" data-power="shutdown" class="danger"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v8.5"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></svg></span><span class="lbl">إيقاف</span></button>
         </div>
         <button type="button" id="testBtn" style="flex:0 0 42px">جرب الاتصال</button>
+        <a class="cabtn" href="/ca.html">تحميل الشهادة</a>
         <div class="note">إعادة التشغيل والإيقاف محتاجين دوسة تانية للتأكيد.</div>
       </div>
     </section>
@@ -6341,6 +6346,21 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._json(404, {"ok": False, "error": "مش موجود"})
             return
+        if path in ("/ca.crt", "/ca.pem", "/cert.pem"):
+            data = b""
+            try:
+                with open(CERT_FILE, "rb") as fh:
+                    data = fh.read()
+            except Exception:
+                data = b""
+            if data:
+                self._send(200, data, "application/x-x509-ca-cert")
+            else:
+                self._json(404, {"ok": False, "error": "مش موجود"})
+            return
+        if path == "/ca.html":
+            self._send(200, CA_HTML, "text/html; charset=utf-8")
+            return
         if path == "/sw.js":
             self._send(200, SW_JS, "application/javascript; charset=utf-8")
             return
@@ -6490,6 +6510,46 @@ def lan_ip():
     return "127.0.0.1"
 
 
+
+
+CA_HTML = """<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07070a">
+<title>تثبيت الشهادة</title>
+<style>
+html,body{margin:0;background:#07070a;color:#e8e8f0;
+ font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.wrap{padding:18px 16px 40px;max-width:520px;margin:0 auto}
+h1{font-size:20px;margin:6px 0 4px}
+p{font-size:15px;line-height:1.8;color:#b6bccb;margin:8px 0}
+ol{font-size:15px;line-height:1.9;color:#dfe3ec;padding-inline-start:22px}
+li{margin:6px 0}
+.b{display:block;text-align:center;padding:14px;border-radius:12px;
+ background:#1d4ed8;color:#fff;font-size:17px;font-weight:800;
+ text-decoration:none;margin:16px 0}
+.g{display:block;text-align:center;padding:12px;border-radius:12px;
+ background:#1b1b26;border:1px solid #2a2a38;color:#cfd6e4;
+ text-decoration:none;margin:10px 0;font-size:15px}
+.n{font-size:13px;color:#7d8496;line-height:1.7;margin-top:14px}
+</style></head><body><div class="wrap">
+<h1>تثبيت الشهادة على الفون</h1>
+<p>دي خطوة مرة واحدة بس. بعدها كروم مش هيحذّرك تاني، والمايك هيتشتغل، وتقدر تضيف الصفحة للشاشة الرئيسية كتطبيق.</p>
+<a class="b" href="/ca.crt">تحميل الشهادة</a>
+<p>بعد ما تنزّل الملف، اعمل الآتي:</p>
+<ol>
+<li>افتح الإعدادات في الفون.</li>
+<li>اختار «الأمان» (أو «الحماية»).</li>
+<li>اختار «التشفير وبيانات الاعتماد».</li>
+<li>اضغط «تثبيت شهادة»، وبعدين اختار «شهادة CA».</li>
+<li>لو ظهر تحذير اضغط «تثبيت على أي حال».</li>
+<li>اختار الملف اللي نزّلته (cert.pem) واضغط تثبيت.</li>
+<li>اقفل كروم وافتحه تاني.</li>
+</ol>
+<a class="g" href="/">رجوع للصفحة</a>
+<div class="n">الشهادة دي شهادة جهازك انت بس، ومش بتاعت أي موقع على الإنترنت. لو غيرت الراوتر أو اتغير عنوان الكمبيوتر، نزّلها وثبّتها تاني.</div>
+</div></body></html>
+"""
 
 
 SW_JS = """
