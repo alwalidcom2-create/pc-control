@@ -181,9 +181,11 @@ PHONE_UI = """<!DOCTYPE html>
     text-shadow:0 1px 3px #000}
   .mutebtn{flex:0 0 34px;font-size:16px;min-height:0;position:relative}
   .mutebtn.muted{border-color:#7f1d1d;background:#2a0f12;color:#ff8b8b}
-  .mutebtn.muted:after{content:"✕";position:absolute;inset:0;display:flex;
-    align-items:center;justify-content:center;color:var(--red);
-    font-size:24px;font-weight:900;text-shadow:0 0 8px #000}
+  .mutebtn.muted:before,.mutebtn.muted:after{content:"";position:absolute;
+    left:50%;top:50%;width:24px;height:2px;margin:-1px 0 0 -12px;
+    background:var(--red);border-radius:1px;box-shadow:0 0 8px #000}
+  .mutebtn.muted:before{transform:rotate(45deg)}
+  .mutebtn.muted:after{transform:rotate(-45deg)}
 
   .speeds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex:0 0 34px}
   .speeds button{font-size:12px}
@@ -415,6 +417,14 @@ PHONE_UI = """<!DOCTYPE html>
     .key.wide{font-size:12px}
     .bubble{font-size:28px;min-width:44px}
   }
+  .warrow svg{width:20px;height:20px;display:block;margin:0 auto;fill:currentColor}
+  .vbtn svg{width:18px;height:18px;display:block;margin:0 auto}
+  .mutebtn svg{width:20px;height:20px;display:block;margin:0 auto}
+  .lang svg{width:17px;height:17px;display:block;margin:0 auto}
+  .prow .ico svg{width:24px;height:24px;display:block;margin:0 auto}
+  #scExit svg{width:13px;height:13px;vertical-align:-2px;margin-inline-end:5px}
+  .key svg{width:20px;height:20px;display:block;pointer-events:none}
+  .kico svg{pointer-events:none}
 </style>
 </head>
 <body>
@@ -463,9 +473,9 @@ PHONE_UI = """<!DOCTYPE html>
     <section class="page" data-panel="mouse">
       <div class="mainrow">
         <div id="wheel" class="wheel" aria-label="عجلة التمرير">
-          <div class="warrow up">▲</div>
+          <div class="warrow up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5 19 17H5z" fill="currentColor"/></svg></div>
           <div class="wslot"><div class="wknurl"></div></div>
-          <div class="warrow dn">▼</div>
+          <div class="warrow dn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.5 5 7h14z" fill="currentColor"/></svg></div>
         </div>
         <div id="pad" class="pad" aria-label="لوحة الماوس">
           <div id="ball"></div>
@@ -477,15 +487,15 @@ PHONE_UI = """<!DOCTYPE html>
             <div id="volthumb"></div>
             <span id="volnum">--</span>
           </div>
-          <button type="button" class="vbtn" id="volDn" aria-label="صوت أقل">−</button>
-          <button type="button" class="mutebtn" id="muteBtn" aria-label="كتم الصوت">🔊</button>
+          <button type="button" class="vbtn" id="volDn" aria-label="صوت أقل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="2" rx="1" fill="currentColor"/></svg></button>
+          <button type="button" class="mutebtn" id="muteBtn" aria-label="كتم الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6L13 19V5L7.6 9.5z" fill="currentColor" stroke="none"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6"/><path d="M19.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg></button>
         </div>
       </div>
 
       <div class="speeds">
         <button type="button" id="speedSlow">أبطأ</button>
-        <button type="button" id="speedMid" class="on">متوسطة</button>
-        <button type="button" id="speedFast">أسرع</button>
+        <button type="button" id="speedMid">متوسطة</button>
+        <button type="button" id="speedFast" class="on">أسرع</button>
       </div>
 
       <div class="airrow">
@@ -496,8 +506,8 @@ PHONE_UI = """<!DOCTYPE html>
 
       <div class="airrow">
         <button type="button" id="tpBtn" style="white-space:nowrap;font-size:12px;flex:1">تراك باد</button>
-        <button type="button" id="airInvY" style="white-space:nowrap;font-size:12px;flex:1">↕ فوق/تحت</button>
-        <button type="button" id="airInvX" style="white-space:nowrap;font-size:12px;flex:1">↔ يمين/شمال</button>
+        <button type="button" id="airInvY" style="white-space:nowrap;font-size:12px;flex:1">فوق/تحت</button>
+        <button type="button" id="airInvX" style="white-space:nowrap;font-size:12px;flex:1">يمين/شمال</button>
       </div>
 
       <div class="airdiag" id="airDiag">sensor: waiting...</div>
@@ -524,7 +534,7 @@ PHONE_UI = """<!DOCTYPE html>
         <div class="kbar" id="kbar">
           <button type="button" class="kico" data-kb="browser" aria-label="المتصفح"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z"/></svg></button>
           <button type="button" class="kico" data-kb="home" aria-label="الملفات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.5 10.4V20h11v-9.6"/></svg></button>
-          <button type="button" class="kico" id="playBtn" aria-label="تشغيل">▶</button>
+          <button type="button" class="kico" id="playBtn" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 19 12 8 18.5z" fill="currentColor"/></svg></button>
           <button type="button" class="kico" data-kb="player" aria-label="مشغل الميديا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.3l5.2 2.7-5.2 2.7z" fill="currentColor" stroke="none"/></svg></button>
           <button type="button" class="kico" data-kb="rew" aria-label="لورا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6.5 4.5 12l7 5.5z" fill="currentColor" stroke="none"/><path d="M20.5 6.5 13.5 12l7 5.5z" fill="currentColor" stroke="none"/></svg></button>
           <button type="button" class="kico" data-kb="prev" aria-label="اللي قبله"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5v14"/><path d="M19.5 5.6 8.6 12l10.9 6.4z" fill="currentColor" stroke="none"/></svg></button>
@@ -541,8 +551,8 @@ PHONE_UI = """<!DOCTYPE html>
           <button type="button" class="lang on" id="langAR">عربي</button>
           <button type="button" class="lang" id="langEN">EN</button>
           <div class="kbdhint" id="kbdhint"></div>
-          <button type="button" class="lang" id="stripBtn" aria-label="الشريط" hidden>▤</button>
-          <button type="button" class="lang" id="fsBtn" aria-label="ملء الشاشة">⛶</button>
+          <button type="button" class="lang" id="stripBtn" aria-label="الشريط" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17"/><path d="M3.5 14.5h17"/></svg></button>
+          <button type="button" class="lang" id="fsBtn" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5"/><path d="M15 4h5v5"/><path d="M20 15v5h-5"/><path d="M9 20H4v-5"/></svg></button>
           <button type="button" class="lang" id="flipBtn">اقلب</button>
           <button type="button" class="lang" id="backBtn">رجوع</button>
         </div>
@@ -560,7 +570,7 @@ PHONE_UI = """<!DOCTYPE html>
         <button type="button" id="scFit">ملء</button>
         <div class="scfps" id="scfps">-- fps</div>
       </div>
-      <button type="button" id="scExit">✕ الماوس</button>
+      <button type="button" id="scExit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg> الماوس</button>
       <div class="scwrap"><img id="scimg" alt=""></div>
       <div class="scnote">دوس = كليك، اسحب = حرّك الماوس، إصبعين = تكبير وتصغير.</div>
     </section>
@@ -608,8 +618,8 @@ PHONE_UI = """<!DOCTYPE html>
     <section class="page" data-panel="more" hidden>
       <div class="pwrap">
         <div class="prow">
-          <button type="button" data-power="restart"><span class="ico">⟳</span><span class="lbl">إعادة تشغيل</span></button>
-          <button type="button" data-power="shutdown" class="danger"><span class="ico">⏻</span><span class="lbl">إيقاف</span></button>
+          <button type="button" data-power="restart"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5V9h-5.5"/></svg></span><span class="lbl">إعادة تشغيل</span></button>
+          <button type="button" data-power="shutdown" class="danger"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v8.5"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></svg></span><span class="lbl">إيقاف</span></button>
         </div>
         <button type="button" id="testBtn" style="flex:0 0 42px">جرب الاتصال</button>
         <div class="note">إعادة التشغيل والإيقاف محتاجين دوسة تانية للتأكيد.</div>
@@ -624,7 +634,7 @@ PHONE_UI = """<!DOCTYPE html>
   var PIN = "";
   var STEP_SLOW = 30, STEP_MID = 70, STEP_FAST = 140;
   var GAIN_SLOW = 1.0, GAIN_MID = 1.8, GAIN_FAST = 3.2;
-  var STEP = STEP_MID, GAIN = GAIN_MID;
+  var STEP = STEP_FAST, GAIN = GAIN_FAST;
   var padBoost = 1;
   var MAX_SEND = 400, TAP_SLOP = 12;
   var VOL_STEP = 2;
@@ -652,6 +662,19 @@ PHONE_UI = """<!DOCTYPE html>
     statusEl.textContent = on ? "متصل" : "الكمبيوتر نايم أو مش على الشبكة";
     var wb = document.getElementById("wakeBtn");
     if(wb){ wb.hidden = !!on; }
+  }
+
+  /* الحالة الحقيقية: أي رد من الكمبيوتر معناه إنه شغال. الأحمر بس بعد 3 محاولات فاشلة ورا بعض. */
+  var pingFails = 0;
+
+  function noteAnswer(){
+    pingFails = 0;
+    setOnline(true);
+  }
+
+  function netFail(){
+    pingFails++;
+    if(pingFails >= 3){ setOnline(false); }
   }
 
   function wakePC(){
@@ -693,6 +716,7 @@ PHONE_UI = """<!DOCTYPE html>
   function showApp(){
     gate.hidden = true;
     app.hidden = false;
+    noteAnswer();
     ping();
     if(current === "mouse"){ startVolPoll(); }
   }
@@ -792,7 +816,7 @@ PHONE_UI = """<!DOCTYPE html>
       try { seen = localStorage.getItem("pcctl_fshint"); } catch(e){}
       var hintEl = document.getElementById("kbdhint");
       if(hintEl && !seen){
-        hintEl.textContent = "دوس على المربع ⛶ ده يبقى ملء الشاشة ويقلب لوحده";
+        hintEl.textContent = "دوس على زر المربع ده يبقى ملء الشاشة ويقلب لوحده";
         try { localStorage.setItem("pcctl_fshint", "1"); } catch(e){}
       }
     }
@@ -824,35 +848,56 @@ PHONE_UI = """<!DOCTYPE html>
     }).then(function(r){ return r.json(); }).then(function(j){
       if(!j || !j.ok){
         if(j && j.auth){ showGate("الرقم مش مظبوط. اكتب الرقم اللي بيقوله الكمبيوتر."); return; }
-        setOnline(false);
+        noteAnswer();
         if(!quiet){ say((j && j.error) || "حصل خطأ"); }
         return;
       }
-      setOnline(true);
+      noteAnswer();
       if(!quiet){
         say(okMsg || j.say || "تم");
       }
       if(onOk){ onOk(); }
     }).catch(function(){
-      setOnline(false);
+      netFail();
       if(!quiet){ say("مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال والفون على نفس الواي فاي."); }
     });
   }
 
+  /* ping: بنستخدم XHR مش fetch، ومفيش أي حاجة هنا تقدر تحوّل الحالة للأحمر
+     غير 3 محاولات فاشلة ورا بعض. */
   function ping(){
     if(!PIN){ return; }
-    fetch("/api/ping?pin=" + encodeURIComponent(PIN), {cache:"no-store"})
-      .then(function(r){ return r.json(); })
-      .then(function(j){
-        if(j && j.auth === false){
-          showGate("الرقم القديم مش شغال. اكتب الرقم الجديد اللي بيقوله الكمبيوتر.");
-          return;
-        }
-        if(j && j.sw){ applyScreenSize(j); }
-        if(j && j.lang && !langHold){ followLang(j.lang); }
-        setOnline(!!(j && j.ok));
-      })
-      .catch(function(){ setOnline(false); });
+    var done = false;
+    function finish(ok, j){
+      if(done){ return; }
+      done = true;
+      if(!ok){ netFail(); return; }
+      if(j && j.auth === false){
+        showGate("الرقم القديم مش شغال. اكتب الرقم الجديد اللي بيقوله الكمبيوتر.");
+        return;
+      }
+      try { if(j && j.sw > 0){ applyScreenSize(j); } } catch(e){}
+      try { if(j && j.lang && !langHold){ followLang(j.lang); } } catch(e){}
+      noteAnswer();
+    }
+    var xhr = null;
+    try { xhr = new XMLHttpRequest(); } catch(e){ xhr = null; }
+    if(!xhr){ finish(false); return; }
+    try {
+      xhr.open("GET", "/api/ping?pin=" + encodeURIComponent(PIN) +
+                      "&t=" + Date.now(), true);
+      xhr.timeout = 6000;
+      xhr.onreadystatechange = function(){
+        if(xhr.readyState !== 4){ return; }
+        if(xhr.status !== 200){ finish(false); return; }
+        var j = null;
+        try { j = JSON.parse(xhr.responseText); } catch(e){ j = null; }
+        finish(!!j, j);
+      };
+      xhr.ontimeout = function(){ finish(false); };
+      xhr.onerror = function(){ finish(false); };
+      xhr.send();
+    } catch(e){ finish(false); }
   }
 
   function pointOf(ev){
@@ -1594,6 +1639,32 @@ PHONE_UI = """<!DOCTYPE html>
 
   function airZero(){ airLast = null; }
 
+  /* زاوية الشاشة بالنسبة لوضع الفون الطبيعي: عشان الاتجاه يتبع اللي هو شايفه
+     على الشاشة مش وضع الفون في إيده. */
+  function screenAngle(){
+    var a = 0;
+    try {
+      if(typeof screen !== "undefined" && screen.orientation &&
+         typeof screen.orientation.angle === "number"){
+        a = screen.orientation.angle;
+      } else if(typeof window.orientation === "number"){
+        a = window.orientation;
+      }
+    } catch(e){ a = 0; }
+    a = Math.round((a % 360) / 90) * 90;
+    if(a < 0){ a += 360; }
+    return a;
+  }
+
+  /* بنحوّل حركة الفون من محاور الفون لمحاور الشاشة اللي هو شايفها. */
+  function airToScreen(dg, db){
+    var a = screenAngle();
+    if(a === 90){ return {x: -db, y: dg}; }
+    if(a === 180){ return {x: -dg, y: -db}; }
+    if(a === 270){ return {x: db, y: -dg}; }
+    return {x: dg, y: db};
+  }
+
   function airHandler(ev){
     if(!airOn){ return; }
     if(ev.gamma === null || ev.beta === null){ return; }
@@ -1609,10 +1680,14 @@ PHONE_UI = """<!DOCTYPE html>
     if(Math.abs(db) < 0.04 && Math.abs(dg) < 0.04){ return; }
     var k = airSens();
     var sx = airInv.x ? -1 : 1, sy = airInv.y ? -1 : 1;
-    vx += sx * dg * k * 5;
-    vy += sy * db * k * 5;
-    airStat.dx = sx * dg;
-    airStat.dy = sy * db;
+    /* cos(beta) عشان الميل الشديد ما يبطّأش الحركة الأفقية ولا يخلط المحاور */
+    var flat = Math.cos(b * Math.PI / 180);
+    if(flat < 0.25){ flat = 0.25; }
+    var mv = airToScreen(dg / flat, db / flat);
+    vx += sx * mv.x * k * 5;
+    vy += sy * mv.y * k * 5;
+    airStat.dx = sx * mv.x;
+    airStat.dy = sy * mv.y;
     if(sw > 0 && sh > 0){
       if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
       if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
@@ -1740,7 +1815,7 @@ PHONE_UI = """<!DOCTYPE html>
       if(moveDirty){ queueMove(); }
     }).catch(function(){
       moveBusy = false;
-      setOnline(false);
+      netFail();
     });
   }
 
@@ -1939,7 +2014,6 @@ PHONE_UI = """<!DOCTYPE html>
     volThumb.style.bottom = lv + "%";
     volNum.textContent = volKnown ? (lv + "%") : "--";
     muteBtn.className = volMuted ? "mutebtn muted" : "mutebtn";
-    muteBtn.textContent = volMuted ? "" : "🔊";
     muteBtn.setAttribute("aria-label", volMuted ? "الصوت مكتوم" : "الصوت شغال");
   }
 
@@ -2178,6 +2252,17 @@ PHONE_UI = """<!DOCTYPE html>
     ["ئ", "ء", "ؤ", "ر", "ى", "ة", "و", "ز", "ظ"]
   ];
 
+  var ICO = {
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 19 12 8 18.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.6" height="13" rx="1" fill="currentColor"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1" fill="currentColor"/></svg>',
+    backspace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.5L3.5 12z"/><path d="M12.5 9.5l5 5"/><path d="M17.5 9.5l-5 5"/></svg>',
+    win: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.4 10.5 4.4v6.9H3.5z" fill="currentColor"/><path d="M12.2 4.1 20.5 3v8.3h-8.3z" fill="currentColor"/><path d="M3.5 12.8h7v6.9l-7-1z" fill="currentColor"/><path d="M12.2 12.8h8.3V21l-8.3-1.1z" fill="currentColor"/></svg>',
+    left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 7 12l7.5 6.5z" fill="currentColor"/></svg>',
+    right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 17 12l-7.5 6.5z" fill="currentColor"/></svg>',
+    up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 14.5 12 7l6.5 7.5z" fill="currentColor"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5 12 17l6.5-7.5z" fill="currentColor"/></svg>'
+  };
+
   function mk(l, o){
     var d = o || {};
     d.l = l;
@@ -2208,7 +2293,7 @@ PHONE_UI = """<!DOCTYPE html>
 
     r = [mk("`", {c: "`", sc: "~", cls: "sp"})];
     for(i = 0; i < DIGITS_ROW.length; i++){ r.push(letterKey(DIGITS_ROW[i])); }
-    r.push(mk("⌫", {k: "backspace", w: 1.9, cls: "sp", hold: true}));
+    r.push(mk("", {k: "backspace", w: 1.9, cls: "sp", hold: true, svg: "backspace"}));
     rows.push(r);
 
     r = [mk("Tab", {k: "tab", w: 1.7, cls: "sp", hold: true})];
@@ -2230,15 +2315,15 @@ PHONE_UI = """<!DOCTYPE html>
     rows.push(r);
 
     r = [mk("Ctrl", {m: "ctrl", w: 1.7, cls: "sp"}),
-         mk("⊞", {m: "win", w: 1.3, cls: "sp"}),
+         mk("⊞", {m: "win", w: 1.3, cls: "sp", svg: "win"}),
          mk("Alt", {m: "alt", w: 1.5, cls: "sp"}),
          mk("مسافة", {c: " ", w: 7, cls: "sp", hold: true}),
          mk("Alt", {m: "alt", w: 1.5, cls: "sp"}),
          mk("Ctrl", {m: "ctrl", w: 1.7, cls: "sp"}),
-         mk("←", {k: "left", w: 1.2, cls: "sp", hold: true}),
-         mk("↑", {k: "up", w: 1.2, cls: "sp", hold: true}),
-         mk("↓", {k: "down", w: 1.2, cls: "sp", hold: true}),
-         mk("→", {k: "right", w: 1.2, cls: "sp", hold: true})];
+         mk("←", {k: "left", w: 1.2, cls: "sp", hold: true, svg: "left"}),
+         mk("↑", {k: "up", w: 1.2, cls: "sp", hold: true, svg: "up"}),
+         mk("↓", {k: "down", w: 1.2, cls: "sp", hold: true, svg: "down"}),
+         mk("→", {k: "right", w: 1.2, cls: "sp", hold: true, svg: "right"})];
     rows.push(r);
 
     r = [mk("Ins", {k: "insert", w: 1.3, cls: "sp"}),
@@ -2270,7 +2355,7 @@ PHONE_UI = """<!DOCTYPE html>
 
     r = [mk("Shift", {m: "shift", w: 1.9, cls: "sp"})];
     for(i = 0; i < s3.length; i++){ r.push(letterKey(s3[i])); }
-    r.push(mk("⌫", {k: "backspace", w: 1.9, cls: "sp", hold: true}));
+    r.push(mk("", {k: "backspace", w: 1.9, cls: "sp", hold: true, svg: "backspace"}));
     rows.push(r);
 
     r = [layerKey("حروف", "ar", 2.2),
@@ -2300,7 +2385,7 @@ PHONE_UI = """<!DOCTYPE html>
     var els = kbdEl.querySelectorAll(".key.mod");
     for(var i = 0; i < els.length; i++){
       var el = els[i];
-      var t = el.textContent;
+      var t = el.getAttribute("data-l") || el.textContent;
       var on = false;
       if(t === "Ctrl"){ on = mods.ctrl; }
       else if(t === "Shift"){ on = mods.shift; }
@@ -2462,7 +2547,9 @@ PHONE_UI = """<!DOCTYPE html>
     var el = document.createElement("button");
     el.type = "button";
     el.className = "key" + (d.cls ? " " + d.cls : "") + (d.m ? " mod" : "");
-    el.textContent = d.l;
+    el.setAttribute("data-l", d.l);
+    if(d.svg && ICO[d.svg]){ el.innerHTML = ICO[d.svg]; }
+    else { el.textContent = d.l; }
     el.style.flexGrow = String(d.w || 1);
     el.style.flexBasis = "0";
     el.style.flexShrink = "1";
@@ -2489,7 +2576,7 @@ PHONE_UI = """<!DOCTYPE html>
   function paintPlay(){
     var b = document.getElementById("playBtn");
     if(!b){ return; }
-    b.textContent = mediaPlaying ? "⏸" : "▶";
+    b.innerHTML = mediaPlaying ? ICO.pause : ICO.play;
     b.setAttribute("aria-label", mediaPlaying ? "وقف" : "تشغيل");
     b.className = mediaPlaying ? "kico on" : "kico";
   }
@@ -2732,7 +2819,7 @@ PHONE_UI = """<!DOCTYPE html>
       vact.textContent = (j && j.ok) ? ("بفتح: " + path)
                                      : ((j && j.error) || "مش قادر أفتحه");
     }).catch(function(){
-      setOnline(false);
+      netFail();
       vact.textContent = "مش قادر اوصل للكمبيوتر";
     });
   }
@@ -2755,7 +2842,7 @@ PHONE_UI = """<!DOCTYPE html>
         return;
       }
       if(j.auth){ showGate("الرقم مش مظبوط. اكتب الرقم اللي بيقوله الكمبيوتر."); return; }
-      setOnline(true);
+      noteAnswer();
       if(!j.ok){
         vact.textContent = (j.label ? j.label + " - " : "") + (j.error || "مش فاهم");
         return;
@@ -2775,7 +2862,7 @@ PHONE_UI = """<!DOCTYPE html>
       pushHist(raw);
       voiceIn.value = "";
     }).catch(function(){
-      setOnline(false);
+      netFail();
       vact.textContent = "مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال والفون على نفس الواي فاي.";
     });
   }
@@ -3078,13 +3165,15 @@ PHONE_UI = """<!DOCTYPE html>
     fast: document.getElementById("speedFast")
   };
 
-  function setSpeed(which){
-    if(which === "slow"){ STEP = STEP_SLOW; GAIN = GAIN_SLOW; say("حركة أبطأ"); }
-    else if(which === "fast"){ STEP = STEP_FAST; GAIN = GAIN_FAST; say("حركة أسرع"); }
-    else { STEP = STEP_MID; GAIN = GAIN_MID; say("حركة متوسطة"); }
+  function setSpeed(which, quiet){
+    if(which !== "slow" && which !== "mid"){ which = "fast"; }
+    if(which === "slow"){ STEP = STEP_SLOW; GAIN = GAIN_SLOW; if(!quiet){ say("حركة أبطأ"); } }
+    else if(which === "fast"){ STEP = STEP_FAST; GAIN = GAIN_FAST; if(!quiet){ say("حركة أسرع"); } }
+    else { STEP = STEP_MID; GAIN = GAIN_MID; if(!quiet){ say("حركة متوسطة"); } }
     speedBtns.slow.className = which === "slow" ? "on" : "";
     speedBtns.mid.className = which === "mid" ? "on" : "";
     speedBtns.fast.className = which === "fast" ? "on" : "";
+    try { localStorage.setItem("pcctl_speed", which); } catch(e){}
   }
 
   speedBtns.slow.addEventListener("click", function(){ setSpeed("slow"); });
@@ -3112,6 +3201,10 @@ PHONE_UI = """<!DOCTYPE html>
       pw[i].setAttribute("data-label", lbl ? lbl.textContent : "");
       pw[i].setAttribute("data-base", pw[i].className);
     }
+
+    var savedSpeed = null;
+    try { savedSpeed = localStorage.getItem("pcctl_speed"); } catch(e){}
+    setSpeed(savedSpeed || "fast", true);
 
     paintVol();
     renderKbd();
@@ -3361,19 +3454,33 @@ def _brief(data):
 def startup_dir():
     base = os.environ.get("APPDATA") or ""
     if not base:
-        return ""
+        base = os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
     return os.path.join(base, "Microsoft", "Windows", "Start Menu",
                         "Programs", "Startup")
 
 
-def startup_file():
+def startup_lnk():
     folder = startup_dir()
-    if not folder:
-        return ""
-    return os.path.join(folder, "PC-Control-Autostart.bat")
+    return os.path.join(folder, "PC Control.lnk") if folder else ""
+
+
+def startup_vbs():
+    folder = startup_dir()
+    return os.path.join(folder, "PC-Control-Autostart.vbs") if folder else ""
+
+
+def startup_bat():
+    """الطريقة القديمة - بنشيلها لو لسه موجودة."""
+    folder = startup_dir()
+    return os.path.join(folder, "PC-Control-Autostart.bat") if folder else ""
+
+
+def startup_file():
+    return startup_lnk()
 
 
 def pythonw_exe():
+    """بايثون من غير كونسول لو موجود، وإلا اللي شغال بيه البرنامج."""
     exe = sys.executable or "python.exe"
     guess = os.path.join(os.path.dirname(exe), "pythonw.exe")
     if os.path.exists(guess):
@@ -3381,40 +3488,148 @@ def pythonw_exe():
     return exe
 
 
-def autostart_on():
-    target = startup_file()
-    if not target:
-        raise ActionError("مش لاقي فولدر بدء التشغيل")
+def launcher_paths():
+    """(المفسّر، مسار السكربت، فولدر الشغل) اللي بدء التشغيل بيعتمد عليهم."""
+    script = ""
     try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
+        script = os.path.abspath(__file__)
+    except Exception:
+        script = ""
+    if not script or not os.path.exists(script):
         script = os.path.join(app_dir(), "pc_control.py")
-        lines = ["@echo off",
-                 'start "" "%s" "%s"' % (pythonw_exe(), script)]
-        with open(target, "w",
-                  encoding=("mbcs" if os.name == "nt" else "utf-8")) as fh:
-            fh.write("\r\n".join(lines) + "\r\n")
+    return pythonw_exe(), script, os.path.dirname(script)
+
+
+def _ps_q(value):
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _run_ps(cmd, timeout=25):
+    """PowerShell من غير أي نافذة. بيرجع (الكود، الخرج)."""
+    exe = "powershell.exe"
+    win = os.environ.get("SystemRoot") or "C:\\Windows"
+    guess = os.path.join(win, "System32", "WindowsPowerShell", "v1.0",
+                         "powershell.exe")
+    if os.path.exists(guess):
+        exe = guess
+    flags = 0
+    if os.name == "nt":
+        flags = 0x08000000  # CREATE_NO_WINDOW
+    try:
+        p = subprocess.run([exe, "-NoProfile", "-NonInteractive",
+                            "-ExecutionPolicy", "Bypass", "-Command", cmd],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=timeout, creationflags=flags)
     except Exception as exc:
-        raise ActionError("مش قادر أفعّل بدء التشغيل (%s)" % exc)
+        return 1, str(exc)
+    enc = "mbcs" if os.name == "nt" else "utf-8"
+    try:
+        out = (p.stdout or b"").decode(enc, "replace")
+    except Exception:
+        out = (p.stdout or b"").decode("utf-8", "replace")
+    return p.returncode, out
+
+
+def _rm(path):
+    if path and os.path.exists(path):
+        try:
+            os.remove(path)
+            return True
+        except Exception:
+            return False
+    return False
+
+
+def autostart_on():
+    """بيكتب اختصار في Startup بيشغّل pythonw على السكربت، وفولدر الشغل مظبوط.
+
+    لو الاختصار فشل، بيكتب سكربت VBS بيتشغل من غير أي نافذة خالص.
+    """
+    exe, script, work = launcher_paths()
+    lnk, vbs = startup_lnk(), startup_vbs()
+    if not lnk or not vbs:
+        raise ActionError("مش لاقي فولدر بدء التشغيل")
+    if not os.path.exists(script):
+        raise ActionError("مش لاقي ملف البرنامج: %s" % script)
+    try:
+        os.makedirs(os.path.dirname(lnk), exist_ok=True)
+    except Exception:
+        pass
+    _rm(startup_bat())
+    made = ""
+    detail = ""
+    if os.name == "nt":
+        ps = ("$ws = New-Object -ComObject WScript.Shell;"
+              "$s = $ws.CreateShortcut(" + _ps_q(lnk) + ");"
+              "$s.TargetPath = " + _ps_q(exe) + ";"
+              "$s.Arguments = " + _ps_q('"' + script + '"') + ";"
+              "$s.WorkingDirectory = " + _ps_q(work) + ";"
+              "$s.WindowStyle = 1;"
+              "$s.IconLocation = " + _ps_q(exe + ",0") + ";"
+              "$s.Description = " + _ps_q("PC Control") + ";"
+              "$s.Save();"
+              "$t = $ws.CreateShortcut(" + _ps_q(lnk) + ");"
+              "Write-Output ($t.TargetPath + '|' + $t.Arguments + '|' +"
+              " $t.WorkingDirectory)")
+        rc, out = _run_ps(ps)
+        low = (out or "").lower()
+        if (rc == 0 and os.path.exists(lnk) and script.lower() in low
+                and work.lower() in low and exe.lower() in low):
+            made = lnk
+        else:
+            detail = (out or "").strip()[-260:]
+    if not made:
+        try:
+            q = '"'
+            body = ("Set sh = CreateObject(" + q + "WScript.Shell" + q + ")\r\n"
+                    + "sh.CurrentDirectory = " + q + work + q + "\r\n"
+                    + "sh.Run " + q * 3 + exe + q * 2 + " " + q * 2 + script
+                    + q * 3 + ", 0, False\r\n")
+            with open(vbs, "w", encoding="utf-16") as fh:
+                fh.write(body)
+            if os.path.exists(vbs):
+                made = vbs
+        except Exception as exc:
+            detail = str(exc)
+    if not made:
+        raise ActionError("مش قادر أكتب بدء التشغيل (%s)"
+                          % (detail or "خطأ غير معروف"))
     SETTINGS["autostart"] = True
+    SETTINGS["autostart_path"] = made
     save_settings()
-    return target
+    return made
 
 
 def autostart_off():
-    target = startup_file()
-    if target and os.path.exists(target):
-        try:
-            os.remove(target)
-        except Exception as exc:
-            raise ActionError("مش قادر ألغي بدء التشغيل (%s)" % exc)
+    for path in (startup_lnk(), startup_vbs(), startup_bat()):
+        if path and os.path.exists(path):
+            try:
+                os.remove(path)
+            except Exception as exc:
+                raise ActionError("مش قادر ألغي بدء التشغيل (%s)" % exc)
     SETTINGS["autostart"] = False
+    SETTINGS.pop("autostart_path", None)
     save_settings()
-    return target
+    return startup_lnk()
 
 
 def autostart_state():
-    target = startup_file()
-    return bool(target and os.path.exists(target))
+    for path in (startup_lnk(), startup_vbs()):
+        if path and os.path.exists(path):
+            return True
+    return False
+
+
+def autostart_repair():
+    """التوجل شغال والملف اتشال؟ نكتبه تاني بهدوء عشان الحقيقة والتوجل يتفقوا."""
+    try:
+        if SETTINGS.get("autostart") and not autostart_state():
+            autostart_on()
+            DIAG.add("AUTO", "اتكتب بدء التشغيل تاني")
+            return True
+    except Exception as exc:
+        DIAG.add("AUTO", "بدء التشغيل مش مظبوط: %r" % exc)
+    return False
 
 
 def set_speech(on, remember=True):
@@ -6658,6 +6873,8 @@ def main(argv=None):
     if args.fix_firewall:
         add_firewall_rule(args.port)
         return 0
+
+    autostart_repair()
 
     pin = args.pin or pin_from_settings()
     if not pin:
