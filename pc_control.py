@@ -928,6 +928,36 @@ PHONE_UI = """<!DOCTYPE html>
     return 0;
   }
 
+  /* ميل الفون: بنقرا الحساس على طول (قراءة بس، مفيش أي إرسال)
+     عشان اللوحة تعرف إزاي الفون متمسك وتلف الحركة زي ماوس الهواء. */
+  var tiltB = null, tiltG = null;
+  var padPhiVal = 0, padPhiSet = false;
+
+  function padPhi(b, g){
+    var br = b * Math.PI / 180, gr = g * Math.PI / 180;
+    var gx = -Math.cos(br) * Math.sin(gr);
+    var gy = -Math.sin(br);
+    if(Math.sqrt(gx * gx + gy * gy) < 0.35){ return padPhiVal; }
+    var p = Math.atan2(gx, -gy);
+    if(!padPhiSet){ padPhiVal = p; padPhiSet = true; return padPhiVal; }
+    var d = p - padPhiVal;
+    while(d > Math.PI){ d -= 2 * Math.PI; }
+    while(d < -Math.PI){ d += 2 * Math.PI; }
+    padPhiVal += d * 0.35;
+    return padPhiVal;
+  }
+
+  function tiltTrack(ev){
+    if(ev.beta === null || ev.beta === undefined){ return; }
+    if(ev.gamma === null || ev.gamma === undefined){ return; }
+    tiltB = ev.beta; tiltG = ev.gamma;
+    padPhi(tiltB, tiltG);
+  }
+
+  if(window.DeviceOrientationEvent){
+    try { window.addEventListener("deviceorientation", tiltTrack); } catch(e){}
+  }
+
   /* ---------------- trackball ---------------- */
 
   var padActive = false, padCX = 0, padCY = 0, padR = 0;
@@ -1017,6 +1047,14 @@ PHONE_UI = """<!DOCTYPE html>
     if(sa === 90){ var tx = pdx; pdx = pdy; pdy = -tx; }
     else if(sa === -90){ var ty = pdx; pdx = -pdy; pdy = ty; }
     else if(sa === 180){ pdx = -pdx; pdy = -pdy; }
+    /* نفس قاعدة ماوس الهواء: الجاذبية بتقول الفون متمسك إزاي، فبنلف الحركة
+       بنفس الزاوية. فوق يفضل فوق مهما كان الميل. */
+    if(padPhiSet){
+      var cp = Math.cos(padPhiVal), sp = Math.sin(padPhiVal);
+      var rx = pdx * cp + pdy * sp;
+      var ry = -pdx * sp + pdy * cp;
+      pdx = rx; pdy = ry;
+    }
     accX += pdx * GAIN * padBoost;
     accY += pdy * GAIN * padBoost;
     lastX = p.x; lastY = p.y;
