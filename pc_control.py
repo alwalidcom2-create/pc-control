@@ -197,6 +197,26 @@ PHONE_UI = """<!DOCTYPE html>
   body.kbpage .bar,body.kbpage .tabs{display:none}
   body.kbpage .stage{flex:1}
 
+  /* ---------- branding row (every page) ---------- */
+  .brand{flex:0 0 30px;display:flex;align-items:center;gap:6px;padding:0 4px}
+  .bb{flex:1 1 auto;min-width:0;display:flex;align-items:center;
+    justify-content:center;gap:7px;height:26px;padding:0 9px;
+    border:1px solid #7dd3fc;border-radius:9px;
+    background:rgba(6,16,28,.85);
+    box-shadow:0 0 6px rgba(56,189,248,.9),0 0 15px rgba(56,189,248,.55),
+      inset 0 0 11px rgba(56,189,248,.22);
+    white-space:nowrap;overflow:hidden}
+  .bb .bs{font-size:11px;color:#eaf9ff;
+    text-shadow:0 0 3px #8fdcff,0 0 7px #38bdf8,0 0 14px rgba(56,189,248,.9)}
+  .bb .bl{font-size:15px;font-weight:800;color:#fff;
+    text-shadow:0 0 4px #cfeeff,0 0 9px #38bdf8,0 0 18px #38bdf8,
+      0 0 30px rgba(56,189,248,.85)}
+  .bwa{flex:0 0 28px;width:28px;height:28px;display:flex;align-items:center;
+    justify-content:center;border-radius:9px;border:1px solid #25d366;
+    background:#0c2618;color:#2ee06f;text-decoration:none;
+    box-shadow:0 0 7px rgba(37,211,102,.35)}
+  .bwa svg{width:17px;height:17px;display:block}
+
   /* ---------- keyboard top row (media / power) ---------- */
   .kbar{flex:0 0 42px;display:flex;gap:5px;padding:0 1px}
   .kbar button{flex:1 1 0;min-width:0;display:flex;align-items:center;
@@ -276,6 +296,15 @@ PHONE_UI = """<!DOCTYPE html>
   <div class="bar">
     <h1>الكمبيوتر</h1>
     <span class="pill"><span id="dot" class="dot"></span><span id="status">جاري التوصيل</span></span>
+  </div>
+
+  <div class="brand" id="brand">
+    <div class="bb">
+      <span class="bs">تصميم</span>
+      <span class="bl">وليد فتحي</span>
+      <span class="bs">&quot;أبو نور&quot;</span>
+    </div>
+    <a class="bwa" href="https://wa.me/201008048491" target="_blank" rel="noopener" aria-label="واتساب"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2m0 18.15a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.24-8.23 2.2 0 4.27.86 5.83 2.41a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.23 8.23m4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.16 0-.43.06-.65.31-.23.25-.85.83-.85 2.02s.87 2.35.99 2.51c.12.17 1.71 2.61 4.14 3.66.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.23-.16-.48-.28"/></svg></a>
   </div>
 
   <nav class="tabs" role="tablist">
