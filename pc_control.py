@@ -658,6 +658,7 @@ PHONE_UI = """<!DOCTYPE html>
           return;
         }
         if(j && j.sw){ applyScreenSize(j); }
+        if(j && j.lang && !langHold){ followLang(j.lang); }
         setOnline(!!(j && j.ok));
       })
       .catch(function(){ setOnline(false); });
@@ -1438,6 +1439,22 @@ PHONE_UI = """<!DOCTYPE html>
     refreshModKeys();
   }
 
+  /* لغة الكيبورد: نقراها من الكمبيوتر، ولما نغيّرها هنا نبعتها للكمبيوتر */
+  var langHold = 0;
+
+  function followLang(which){
+    if(which !== "ar" && which !== "en"){ return; }
+    if(Date.now() < langHold){ return; }
+    if(which === LAYER){ return; }
+    setLayer(which, true);
+  }
+
+  function pushLang(which){
+    langHold = Date.now() + 2500;
+    post({cmd: "lang", to: which}, which === "ar" ? "الكيبورد بقى عربي"
+                                                   : "الكيبورد بقى English", true);
+  }
+
   function setLayer(which, quiet){
     LAYER = which;
     if(which === "ar" || which === "en"){
@@ -1451,7 +1468,7 @@ PHONE_UI = """<!DOCTYPE html>
         (which === "en" ? "كيبورد انجليزي" : "رموز"));
   }
 
-  function setLang(which){ setLayer(which); }
+  function setLang(which){ setLayer(which); pushLang(which); }
 
   langAR.addEventListener("click", function(){ setLang("ar"); });
   langEN.addEventListener("click", function(){ setLang("en"); });
@@ -2439,6 +2456,79 @@ class ActionError(Exception):
 
 class _POINT(ctypes.Structure):
     _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+LANG_NAMES = {"ar": "عربي", "en": "English"}
+
+
+def _hkl_lang(hkl):
+    lang = int(hkl) & 0xFFFF
+    if (lang & 0xFF) == 0x01:
+        return "ar"
+    return "en"
+
+
+def active_lang():
+    """لغة الكيبورد في البرنامج اللي قدامه على الكمبيوتر."""
+    if _user32 is None:
+        return ""
+    try:
+        hwnd = _user32.GetForegroundWindow()
+        tid = _user32.GetWindowThreadProcessId(hwnd, None)
+        hkl = _user32.GetKeyboardLayout(tid)
+        if not hkl:
+            hkl = _user32.GetKeyboardLayout(0)
+        return _hkl_lang(hkl)
+    except Exception:
+        return ""
+
+
+def find_hkl(want):
+    """أول لغة مثبتة تطابق المطلوب (ar أو en)، وتحميلها لو مش محمّلة."""
+    if _user32 is None:
+        return 0
+    want = "ar" if want == "ar" else "en"
+    try:
+        count = int(_user32.GetKeyboardLayoutList(0, None))
+        if count > 0:
+            buf = (ctypes.c_void_p * count)()
+            got = int(_user32.GetKeyboardLayoutList(count, buf))
+            for i in range(got):
+                if _hkl_lang(buf[i]) == want:
+                    return int(buf[i])
+    except Exception:
+        pass
+    code = "00000C01" if want == "ar" else "00000409"
+    try:
+        hkl = _user32.LoadKeyboardLayoutW(code, 1)
+        if hkl:
+            return int(hkl)
+    except Exception:
+        pass
+    return 0
+
+
+def set_lang(want):
+    """تغيير لغة الكيبورد للبرنامج اللي قدامه."""
+    if _user32 is None:
+        raise ActionError("مش قادر أغيّر لغة الكيبورد على النظام ده")
+    hkl = find_hkl(want)
+    if not hkl:
+        raise ActionError("اللغة دي مش متثبتة على الكمبيوتر")
+    WM_INPUTLANGCHANGEREQUEST = 0x0050
+    done = False
+    try:
+        hwnd = _user32.GetForegroundWindow()
+        if hwnd:
+            _user32.PostMessageW(hwnd, WM_INPUTLANGCHANGEREQUEST, 0, hkl)
+            done = True
+    except Exception:
+        pass
+    try:
+        _user32.ActivateKeyboardLayout(hkl, 0)
+    except Exception:
+        pass
+    return hkl
 
 
 def screen_size():
@@ -3638,6 +3728,12 @@ def run_action(pc, data):
             raise ActionError("مش لاقي عنوان MAC للكمبيوتر")
         wol_send(mac, SETTINGS.get("ip") or None)
         return "بعتت أمر التنشيط للكمبيوتر"
+    if cmd == "lang":
+        want = str(data.get("to") or "").strip().lower()
+        if want not in ("ar", "en"):
+            raise ActionError("لغة مش معروفة")
+        set_lang(want)
+        return "الكيبورد بقى %s" % LANG_NAMES[want]
     if cmd == "mac":
         mac, iface, wireless = mac_info()
         return "MAC: %s" % (mac or "مش معروف")
@@ -3770,7 +3866,8 @@ class Handler(BaseHTTPRequestHandler):
             sw, sh = screen_size()
             self._json(200, {"ok": True, "auth": res == "ok",
                              "name": socket.gethostname(),
-                             "version": VERSION, "sw": sw, "sh": sh})
+                             "version": VERSION, "sw": sw, "sh": sh,
+                             "lang": active_lang()})
             return
         if path == "/api/volume":
             qs = parse_qs(parts.query)
