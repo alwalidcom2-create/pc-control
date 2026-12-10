@@ -37,235 +37,293 @@ PHONE_UI = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0a0a0c">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07070a">
 <meta name="mobile-web-app-capable" content="yes">
 <title>جهاز التحكم</title>
 <style>
   :root{color-scheme:dark;
-    --bg:#0a0a0c;--card:#141419;--card2:#1b1b22;--line:#2a2a33;
-    --txt:#f2f2f5;--muted:#9a9aa5;--accent:#2563eb;--accent2:#3b82f6;--gold:#facc15}
+    --bg:#07070a;--card:#101016;--card2:#16161e;--line:#232330;
+    --txt:#f4f4f8;--muted:#8b8b98;--accent:#2563eb;--accent2:#3b82f6;
+    --neon:#38bdf8;--gold:#facc15;--red:#ef4444}
   *{box-sizing:border-box;-webkit-user-select:none;user-select:none;
     -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;
+    background:var(--bg);color:var(--txt);
     font-family:system-ui,"Segoe UI",Tahoma,sans-serif;
-    touch-action:manipulation;overscroll-behavior:none}
-  body{padding:10px 10px 18px;-webkit-text-size-adjust:100%}
+    overscroll-behavior:none;touch-action:manipulation;
+    -webkit-text-size-adjust:100%}
+  body{display:flex;flex-direction:column;padding:8px}
   input,textarea{-webkit-user-select:text;user-select:text}
+  [hidden]{display:none!important}
 
-  h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.2px}
-  h2{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
+  h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.2px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
+    white-space:nowrap}
   .bar{display:flex;align-items:center;justify-content:space-between;
-    gap:8px;margin-bottom:10px}
-  .pill{font-size:13px;color:var(--muted);display:flex;align-items:center;
-    gap:6px;background:var(--card);border:1px solid var(--line);
-    border-radius:999px;padding:4px 10px}
-  .dot{width:8px;height:8px;border-radius:50%;background:#b91c1c;
-    display:inline-block}
-  .dot.on{background:#22c55e}
+    gap:8px;flex:0 0 auto;height:26px}
+  .pill{font-size:12px;color:var(--muted);display:flex;align-items:center;
+    gap:5px;background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:2px 9px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#b91c1c;display:inline-block}
+  .dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
 
-  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
-    background:var(--card);border:1px solid var(--line);border-radius:14px;
-    padding:5px;margin-bottom:10px}
   button{appearance:none;-webkit-appearance:none;border:1px solid var(--line);
     background:var(--card2);color:var(--txt);border-radius:11px;
-    padding:4px 6px;min-height:52px;font-size:17px;font-weight:600;
-    line-height:1.2;width:100%;font-family:inherit;
-    touch-action:manipulation}
-  button:active{background:#2b2b35}
-  button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-  .tab{min-height:42px;font-size:15px;font-weight:600;background:transparent;
-    border-color:transparent;color:var(--muted);border-radius:10px}
-  .tab.on{background:var(--accent);border-color:var(--accent2);color:#fff}
-  button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
-  button.primary{background:var(--accent);border-color:var(--accent2)}
-  button.danger{background:#7f1d1d;border-color:#991b1b}
-  button.small{min-height:46px;font-size:15px;font-weight:600;
-    background:#17171d;color:#c2c2cb;border-color:#242430}
-  .speeds button{min-height:44px;font-size:15px}
+    font-size:14px;font-weight:600;line-height:1.1;width:100%;
+    font-family:inherit;padding:0 4px;touch-action:manipulation;
+    display:flex;align-items:center;justify-content:center}
+  button:active{background:#2b2b38}
+  button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+  .primary{background:var(--accent);border-color:var(--accent2)}
+  .danger{background:#7f1d1d;border-color:#991b1b}
+  .on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
 
-  .panel{background:var(--card);border:1px solid var(--line);
-    border-radius:14px;padding:10px}
-  .grid{display:grid;gap:7px}
-  .g2{grid-template-columns:1fr 1fr}
-  .g3{grid-template-columns:1fr 1fr 1fr}
-  .g4{grid-template-columns:repeat(4,1fr)}
-  .gap{margin-top:8px}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;
+    background:var(--card);border:1px solid var(--line);border-radius:13px;
+    padding:4px;flex:0 0 auto;height:40px}
+  .tab{min-height:0;height:100%;font-size:13px;font-weight:700;
+    background:transparent;border-color:transparent;color:var(--muted);
+    border-radius:9px}
+  .tab.on{background:var(--accent);border-color:var(--accent2);color:#fff;
+    box-shadow:none}
 
-  input,textarea{width:100%;background:#0a0a0c;color:var(--txt);
-    border:1px solid var(--line);border-radius:11px;padding:11px;
-    font-size:17px;font-family:inherit}
-  textarea{min-height:78px;resize:none}
-  input:focus,textarea:focus{outline:3px solid var(--gold);outline-offset:1px}
-  label{display:block;font-size:13px;margin-bottom:5px;color:var(--muted)}
-  .hint{font-size:13px;line-height:1.45;color:var(--muted);
-    margin:6px 2px 8px;text-align:center}
-  .sr{position:absolute;width:1px;height:1px;overflow:hidden;
-    clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0;margin:-1px}
-  p{font-size:16px;line-height:1.55;color:var(--muted);margin:0 0 10px}
+  #app{display:flex;flex-direction:column;flex:1;min-height:0;gap:6px}
+  .stage{flex:1;min-height:0;position:relative}
+  .page{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;
+    flex-direction:column;gap:6px;min-height:0}
 
-  #pad{position:relative;width:100%;max-width:240px;aspect-ratio:1 / 1;
-    margin:0 auto;border-radius:50%;border:2px solid var(--line);
-    background:radial-gradient(circle at 50% 45%,#1c1c24 0%,#101014 72%);
-    touch-action:none;display:flex;align-items:center;justify-content:center}
-  #pad:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-  #pad .cross{position:absolute;left:50%;top:50%;background:#242430;
-    pointer-events:none}
-  #pad .cross.h{width:1px;height:64%;transform:translate(-50%,-50%)}
-  #pad .cross.v{height:1px;width:64%;transform:translate(-50%,-50%)}
-  #ball{width:72px;height:72px;border-radius:50%;background:#2b2b36;
-    border:2px solid #4b4b57;pointer-events:none;
-    transition:transform .12s ease-out}
-  #ball.drag{background:var(--accent);border-color:#60a5fa;transition:none}
+  /* ---------- mouse page ---------- */
+  .mainrow{flex:1;min-height:0;display:flex;gap:6px;direction:ltr}
+  .wheel{flex:0 0 40px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;position:relative;overflow:hidden;touch-action:none}
+  .wslot{position:absolute;left:50%;top:16%;bottom:16%;width:22px;
+    margin-left:-11px;border-radius:11px;background:#05050a;
+    border:1px solid #1e1e2a;overflow:hidden}
+  .wknurl{position:absolute;left:3px;right:3px;top:50%;height:26px;
+    margin-top:-13px;border-radius:6px;
+    background:repeating-linear-gradient(180deg,#3a3a4a 0 2px,#14141c 2px 5px);
+    box-shadow:0 0 10px rgba(56,189,248,.35)}
+  .warrow{position:absolute;left:0;right:0;text-align:center;font-size:10px;
+    color:#4a4a5c}
+  .warrow.up{top:3px}
+  .warrow.dn{bottom:3px}
+
+  .pad{flex:1;min-width:0;border:1px solid var(--line);border-radius:18px;
+    position:relative;touch-action:none;overflow:hidden;
+    background:radial-gradient(circle at 50% 45%,#15151d,#0a0a10 72%)}
+  .pad:after{content:"";position:absolute;left:50%;top:50%;width:54px;height:54px;
+    margin:-27px 0 0 -27px;border-radius:50%;border:1px dashed #2c2c3c}
+  #ball{position:absolute;left:50%;top:50%;width:46px;height:46px;
+    margin:-23px 0 0 -23px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#4da3ff,#1d4ed8 62%,#0b1f45);
+    box-shadow:0 0 18px rgba(77,163,255,.45);pointer-events:none}
+  #ball.drag{background:radial-gradient(circle at 35% 30%,#9fd0ff,#3b82f6 62%,#12305e);
+    box-shadow:0 0 26px rgba(120,190,255,.7)}
+
+  .volcol{flex:0 0 56px;display:flex;flex-direction:column;gap:5px;min-height:0}
+  .vbtn{flex:0 0 34px;font-size:20px;font-weight:700;min-height:0}
+  .vol{flex:1;min-height:0;position:relative;border-radius:12px;
+    background:#0b0b11;border:1px solid var(--line);overflow:hidden;
+    touch-action:none}
+  #volfill{position:absolute;left:0;right:0;bottom:0;height:0%;
+    background:linear-gradient(180deg,#2563eb,#3b82f6);
+    box-shadow:0 0 14px rgba(59,130,246,.55)}
+  #volthumb{position:absolute;left:2px;right:2px;height:3px;bottom:0;
+    border-radius:3px;background:#eaf2ff;box-shadow:0 0 8px #4da3ff}
+  #volnum{position:absolute;left:1px;right:1px;top:50%;margin-top:-10px;
+    text-align:center;font-size:11px;font-weight:800;color:#fff;
+    background:rgba(0,0,0,.55);border-radius:7px;padding:2px 0;
+    text-shadow:0 1px 3px #000}
+  .mutebtn{flex:0 0 34px;font-size:16px;min-height:0;position:relative}
+  .mutebtn.muted{border-color:#7f1d1d;background:#2a0f12;color:#ff8b8b}
+  .mutebtn.muted:after{content:"✕";position:absolute;inset:0;display:flex;
+    align-items:center;justify-content:center;color:var(--red);
+    font-size:24px;font-weight:900;text-shadow:0 0 8px #000}
+
+  .speeds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex:0 0 34px}
+  .speeds button{font-size:12px}
+  .openrow{display:flex;gap:6px;flex:0 0 38px}
+  .openrow input{flex:1;min-width:0;background:#0a0a10;color:var(--txt);
+    border:1px solid var(--line);border-radius:11px;padding:0 10px;font-size:15px;
+    font-family:inherit}
+  .openrow button{flex:0 0 78px;background:var(--accent);border-color:var(--accent2)}
+  .quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex:0 0 32px}
+  .quick button{font-size:11px;color:#c8c8d4;background:#12121a}
+
+  /* ---------- keyboard page ---------- */
+  .kbdbar{flex:0 0 32px;display:flex;gap:6px}
+  .lang{flex:0 0 62px;font-size:12px}
+  .lang.on{background:var(--accent);border-color:var(--accent2);color:#fff;
+    box-shadow:none}
+  .kbdhint{flex:1;display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:var(--muted)}
+  .kbd{flex:1;min-height:0;display:flex;flex-direction:column;gap:3px;direction:ltr;
+    background:#08080d;border:1px solid #1a1a26;border-radius:14px;padding:4px}
+  .krow{flex:1;min-height:0;display:flex;gap:3px}
+  .key{flex:1;min-width:0;height:100%;display:flex;align-items:center;
+    justify-content:center;background:linear-gradient(180deg,#1b1b26,#101018);
+    border:1px solid #2a2a38;border-radius:7px;color:#e8e8f0;
+    font-size:13px;font-weight:600;line-height:1;white-space:nowrap;
+    overflow:hidden;padding:0 1px}
+  .key.sp{font-size:9px;color:#a9a9bc;letter-spacing:-.3px}
+  .key.pressed{background:linear-gradient(180deg,#123a5e,#0b2340);
+    border-color:var(--neon);
+    color:#e2f6ff;box-shadow:0 0 0 1px var(--neon),0 0 14px rgba(56,189,248,.85),
+    inset 0 0 10px rgba(56,189,248,.35)}
+  .key.mod.on{background:#0f3350;border-color:var(--neon);color:#dff3ff;
+    box-shadow:0 0 10px rgba(56,189,248,.6)}
+  .bubble{position:absolute;left:50%;top:2px;transform:translate(-50%,-4px);
+    min-width:56px;text-align:center;padding:0 16px;border-radius:14px;
+    background:rgba(8,20,34,.94);border:1px solid var(--neon);
+    color:#e6f6ff;font-size:40px;font-weight:800;line-height:1.15;
+    opacity:0;pointer-events:none;transition:opacity .1s,transform .1s;
+    box-shadow:0 0 26px rgba(56,189,248,.5);z-index:9}
+  .bubble.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- more page ---------- */
+  .pwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  .prow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;flex:0 0 74px}
+  .prow button{flex-direction:column;gap:4px;font-size:12px;height:100%}
+  .prow .ico{font-size:20px;line-height:1}
+  .note{font-size:11px;color:var(--muted);text-align:center;line-height:1.5}
+
+  /* ---------- gate ---------- */
+  #gate{flex:1;display:flex;flex-direction:column;justify-content:center;
+    gap:12px;padding:0 6px}
+  #gate p{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+  #pin{width:100%;background:#0a0a10;color:var(--txt);border:1px solid var(--line);
+    border-radius:12px;padding:12px;font-size:22px;text-align:center;
+    letter-spacing:8px;font-family:inherit}
+  #gateBtn{height:48px;font-size:16px}
+
+  @media (orientation:landscape) and (max-height:560px){
+    body{padding:5px}
+    body{gap:4px}
+    .bar{display:none}
+    .tabs{height:30px}
+    .tab{font-size:11px}
+    .stage{gap:0}
+    .key{font-size:11px}
+    .key.sp{font-size:8px}
+    .bubble{font-size:28px;min-width:44px}
+  }
 </style>
 </head>
 <body>
-
 <div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<div id="gate">
+<div id="gate" hidden>
   <h1>جهاز التحكم</h1>
-  <div style="height:10px"></div>
-  <p>اكتب الرقم اللي بيقوله الكمبيوتر.</p>
-  <label for="pin">الرقم السري</label>
-  <input id="pin" inputmode="numeric" autocomplete="one-time-code"
-         maxlength="6" enterkeyhint="go" autofocus>
-  <div style="height:10px"></div>
+  <p>اكتب الرقم اللي بيظهر في نافذة البرنامج على الكمبيوتر.</p>
+  <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="----">
   <button type="button" class="primary" id="gateBtn">دخول</button>
 </div>
 
 <div id="app" hidden>
-  <header class="bar">
-    <h1>جهاز التحكم</h1>
+  <div class="bar">
+    <h1>الكمبيوتر</h1>
     <span class="pill"><span id="dot" class="dot"></span><span id="status">جاري التوصيل</span></span>
-  </header>
+  </div>
 
-  <nav class="tabs" role="tablist" aria-label="أقسام التحكم">
-    <button type="button" class="tab on" role="tab" data-tab="mouse" aria-selected="true">الماوس</button>
-    <button type="button" class="tab" role="tab" data-tab="keys" aria-selected="false" tabindex="-1">الكيبورد</button>
-    <button type="button" class="tab" role="tab" data-tab="open" aria-selected="false" tabindex="-1">افتح</button>
-    <button type="button" class="tab" role="tab" data-tab="more" aria-selected="false" tabindex="-1">المزيد</button>
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab on" data-tab="mouse" role="tab" aria-selected="true">الماوس</button>
+    <button type="button" class="tab" data-tab="keys" role="tab" aria-selected="false">الكيبورد</button>
+    <button type="button" class="tab" data-tab="more" role="tab" aria-selected="false">المزيد</button>
   </nav>
 
-  <section class="panel" data-panel="mouse">
-    <div id="pad" tabindex="0" role="group"
-         aria-label="دايرة تحريك الماوس. اسحب للتحريك، ودوس دوسة خفيفة للضغط."
-         aria-describedby="padHint">
-      <div class="cross h" aria-hidden="true"></div>
-      <div class="cross v" aria-hidden="true"></div>
-      <div id="ball" aria-hidden="true"></div>
-    </div>
-    <p class="hint" id="padHint">اسحب للتحريك. ارفع صباعك ودوس دوسة خفيفة للضغط.</p>
-    <div class="grid g3 speeds">
-      <button type="button" id="speedSlow">أبطأ</button>
-      <button type="button" id="speedMid" class="on">متوسطة</button>
-      <button type="button" id="speedFast">أسرع</button>
-    </div>
-    <div class="grid g3 gap" dir="ltr">
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="move" data-dx="0" data-dy="-1">فوق</button>
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="move" data-dx="-1" data-dy="0">شمال</button>
-      <button type="button" class="primary" data-act="click" data-button="left">دوس</button>
-      <button type="button" data-act="move" data-dx="1" data-dy="0">يمين</button>
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="move" data-dx="0" data-dy="1">تحت</button>
-      <div aria-hidden="true"></div>
-    </div>
-    <div class="grid g2 gap">
-      <button type="button" data-act="scroll" data-amount="1">سكرول لفوق</button>
-      <button type="button" data-act="scroll" data-amount="-1">سكرول لتحت</button>
-      <button type="button" class="small" data-act="click" data-button="right">كليك يمين</button>
-      <button type="button" class="small" data-act="click" data-count="2">دبل كليك</button>
-    </div>
-  </section>
+  <div class="stage">
 
-  <section class="panel" data-panel="keys" hidden>
-    <label for="txt">اكتب على الكمبيوتر</label>
-    <textarea id="txt" placeholder="اكتب هنا، أو استخدم المايك في الكيبورد"></textarea>
-    <div class="gap"></div>
-    <button type="button" class="primary" id="sendText">اكتب الكلام</button>
-    <div class="gap"></div>
-    <div class="grid g3">
-      <button type="button" data-act="key" data-key="enter">إدخال</button>
-      <button type="button" data-act="key" data-key="space">مسافة</button>
-      <button type="button" data-act="key" data-key="backspace">امسح</button>
-      <button type="button" data-act="key" data-key="tab">تاب</button>
-      <button type="button" data-act="key" data-key="esc">إلغاء</button>
-      <button type="button" data-act="key" data-key="delete">امسح لقدام</button>
-    </div>
-    <div class="grid g4 gap" dir="ltr">
-      <button type="button" data-act="key" data-key="left">شمال</button>
-      <button type="button" data-act="key" data-key="up">فوق</button>
-      <button type="button" data-act="key" data-key="down">تحت</button>
-      <button type="button" data-act="key" data-key="right">يمين</button>
-    </div>
-    <div class="grid g3 gap">
-      <button type="button" data-act="combo" data-combo="ctrl+c">نسخ</button>
-      <button type="button" data-act="combo" data-combo="ctrl+v">لصق</button>
-      <button type="button" data-act="combo" data-combo="ctrl+x">قص</button>
-      <button type="button" data-act="combo" data-combo="ctrl+z">تراجع</button>
-      <button type="button" data-act="combo" data-combo="ctrl+a">حدد الكل</button>
-      <button type="button" data-act="combo" data-combo="ctrl+s">حفظ</button>
-      <button type="button" data-act="combo" data-combo="alt+tab">بدل النافذة</button>
-      <button type="button" data-act="combo" data-combo="win+d">سطح المكتب</button>
-      <button type="button" data-act="combo" data-combo="alt+f4">اقفل النافذة</button>
-    </div>
-  </section>
+    <section class="page" data-panel="mouse">
+      <div class="mainrow">
+        <div id="wheel" class="wheel" aria-label="عجلة التمرير">
+          <div class="warrow up">▲</div>
+          <div class="wslot"><div class="wknurl"></div></div>
+          <div class="warrow dn">▼</div>
+        </div>
+        <div id="pad" class="pad" aria-label="لوحة الماوس">
+          <div id="ball"></div>
+        </div>
+        <div class="volcol">
+          <button type="button" class="vbtn" id="volUp" aria-label="صوت أعلى">+</button>
+          <div id="vol" class="vol" aria-label="مستوى الصوت">
+            <div id="volfill"></div>
+            <div id="volthumb"></div>
+            <span id="volnum">--</span>
+          </div>
+          <button type="button" class="vbtn" id="volDn" aria-label="صوت أقل">−</button>
+          <button type="button" class="mutebtn" id="muteBtn" aria-label="كتم الصوت">🔊</button>
+        </div>
+      </div>
 
-  <section class="panel" data-panel="open" hidden>
-    <label for="openIn">اسم برنامج، أو لينك، أو مسار ملف</label>
-    <input id="openIn" placeholder="مثلا: notepad" enterkeyhint="go">
-    <div class="gap"></div>
-    <button type="button" class="primary" id="openBtn">افتح</button>
-    <div class="grid g3 gap">
-      <button type="button" data-act="open" data-target="notepad">المفكرة</button>
-      <button type="button" data-act="open" data-target="calc">الحاسبة</button>
-      <button type="button" data-act="open" data-target="explorer">الملفات</button>
-    </div>
-  </section>
+      <div class="speeds">
+        <button type="button" id="speedSlow">أبطأ</button>
+        <button type="button" id="speedMid" class="on">متوسطة</button>
+        <button type="button" id="speedFast">أسرع</button>
+      </div>
 
-  <section class="panel" data-panel="more" hidden>
-    <h2>الصوت</h2>
-    <div class="grid g2">
-      <button type="button" data-act="media" data-media="play_pause">تشغيل / إيقاف</button>
-      <button type="button" data-act="media" data-media="mute">كتم الصوت</button>
-      <button type="button" data-act="media" data-media="volume_up">صوت أعلى</button>
-      <button type="button" data-act="media" data-media="volume_down">صوت أوطى</button>
-    </div>
-    <h2 style="margin-top:12px">الكمبيوتر</h2>
-    <div class="grid g2">
-      <button type="button" data-act="lock" class="danger">اقفل الكمبيوتر</button>
-      <button type="button" id="testBtn">جرب الاتصال</button>
-    </div>
-  </section>
+      <div class="openrow">
+        <input id="openIn" placeholder="اسم برنامج أو لينك" enterkeyhint="go">
+        <button type="button" id="openBtn">افتح</button>
+      </div>
+
+      <div class="quick">
+        <button type="button" data-act="open" data-target="notepad">المفكرة</button>
+        <button type="button" data-act="open" data-target="calc">الحاسبة</button>
+        <button type="button" data-act="open" data-target="https://www.google.com">جوجل</button>
+      </div>
+    </section>
+
+    <section class="page" data-panel="keys" hidden>
+      <div class="kbdbar">
+        <button type="button" class="lang on" id="langAR">عربي</button>
+        <button type="button" class="lang" id="langEN">EN</button>
+        <div class="kbdhint" id="kbdhint"></div>
+      </div>
+      <div id="kbd" class="kbd"></div>
+      <div id="bubble" class="bubble"></div>
+    </section>
+
+    <section class="page" data-panel="more" hidden>
+      <div class="pwrap">
+        <div class="prow">
+          <button type="button" data-power="restart"><span class="ico">⟳</span><span class="lbl">إعادة تشغيل</span></button>
+          <button type="button" data-power="shutdown" class="danger"><span class="ico">⏻</span><span class="lbl">إيقاف</span></button>
+          <button type="button" data-power="sleep"><span class="ico">☾</span><span class="lbl">سكون</span></button>
+        </div>
+        <button type="button" id="testBtn" style="flex:0 0 42px">جرب الاتصال</button>
+        <div class="note">إعادة التشغيل والإيقاف محتاجين دوسة تانية للتأكيد.</div>
+      </div>
+    </section>
+
+  </div>
 </div>
-
 <script>
 (function(){
   "use strict";
   var PIN = "";
   var STEP_SLOW = 30, STEP_MID = 70, STEP_FAST = 140;
   var GAIN_SLOW = 1.0, GAIN_MID = 1.8, GAIN_FAST = 3.2;
-  var STEP = STEP_MID;
-  var GAIN = GAIN_MID;
-  var MAX_SEND = 400;
-  var TAP_SLOP = 12;
+  var STEP = STEP_MID, GAIN = GAIN_MID;
+  var MAX_SEND = 400, TAP_SLOP = 12;
+  var VOL_STEP = 2;
+  var TOUCH = ("ontouchstart" in window);
 
   var live = document.getElementById("live");
   var gate = document.getElementById("gate");
   var app = document.getElementById("app");
   var statusEl = document.getElementById("status");
-  var txt = document.getElementById("txt");
   var openIn = document.getElementById("openIn");
   var padEl = document.getElementById("pad");
   var ballEl = document.getElementById("ball");
   var tabBtns = document.querySelectorAll("[data-tab]");
   var panels = document.querySelectorAll("[data-panel]");
+  var TABS = ["mouse", "keys", "more"];
+  var current = "mouse";
 
   function say(msg){
     live.textContent = "";
-    window.setTimeout(function(){ live.textContent = msg; }, 70);
+    window.setTimeout(function(){ live.textContent = msg; }, 60);
   }
 
   function setOnline(on){
@@ -276,31 +334,35 @@ PHONE_UI = """<!DOCTYPE html>
   function showGate(msg){
     try { localStorage.removeItem("pcctl_pin"); } catch(e){}
     PIN = "";
+    stopVolPoll();
     app.hidden = true;
     gate.hidden = false;
     if(msg){ say(msg); }
     var el = document.getElementById("pin");
-    if(el){ el.value = ""; el.focus(); }
+    if(el){ el.value = ""; }
   }
 
   function showApp(){
     gate.hidden = true;
     app.hidden = false;
     ping();
+    if(current === "mouse"){ startVolPoll(); }
   }
 
   function showTab(name){
+    if(TABS.indexOf(name) < 0){ name = "mouse"; }
+    current = name;
     var i;
     for(i = 0; i < tabBtns.length; i++){
       var on = tabBtns[i].getAttribute("data-tab") === name;
       tabBtns[i].className = on ? "tab on" : "tab";
       tabBtns[i].setAttribute("aria-selected", on ? "true" : "false");
-      tabBtns[i].tabIndex = on ? 0 : -1;
     }
     for(i = 0; i < panels.length; i++){
       panels[i].hidden = panels[i].getAttribute("data-panel") !== name;
     }
     try { localStorage.setItem("pcctl_tab", name); } catch(e){}
+    if(name === "mouse"){ startVolPoll(); } else { stopVolPoll(); }
   }
 
   function post(payload, okMsg, quiet, onOk){
@@ -314,22 +376,23 @@ PHONE_UI = """<!DOCTYPE html>
       if(!j || !j.ok){
         if(j && j.auth){ showGate("الرقم مش مظبوط. اكتب الرقم اللي بيقوله الكمبيوتر."); return; }
         setOnline(false);
-        say((j && j.error) || "حصل خطأ");
+        if(!quiet){ say((j && j.error) || "حصل خطأ"); }
         return;
       }
       setOnline(true);
       if(!quiet){
-        if(navigator.vibrate){ try{ navigator.vibrate(18); }catch(e){} }
+        if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(e){} }
         say(okMsg || j.say || "تم");
       }
       if(onOk){ onOk(); }
     }).catch(function(){
       setOnline(false);
-      if(!quiet){ say("مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال وإن الفون على نفس الواي فاي."); }
+      if(!quiet){ say("مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال والفون على نفس الواي فاي."); }
     });
   }
 
   function ping(){
+    if(!PIN){ return; }
     fetch("/api/ping?pin=" + encodeURIComponent(PIN), {cache:"no-store"})
       .then(function(r){ return r.json(); })
       .then(function(j){
@@ -342,28 +405,28 @@ PHONE_UI = """<!DOCTYPE html>
       .catch(function(){ setOnline(false); });
   }
 
+  function pointOf(ev){
+    var t = ev.touches;
+    if(t && t.length){
+      var sx = 0, sy = 0, i;
+      for(i = 0; i < t.length; i++){ sx += t[i].clientX; sy += t[i].clientY; }
+      return {x: sx / t.length, y: sy / t.length};
+    }
+    return {x: ev.clientX, y: ev.clientY};
+  }
+
   /* ---------------- trackball ---------------- */
 
   var padActive = false, padCX = 0, padCY = 0, padR = 0;
   var lastX = 0, lastY = 0, accX = 0, accY = 0, lastFlush = 0;
   var padFromX = 0, padFromY = 0, padMoved = false;
 
-  function pointOf(ev){
-    var t = ev.touches;
-    if(t && t.length){
-      var sx = 0, sy = 0;
-      for(var i = 0; i < t.length; i++){ sx += t[i].clientX; sy += t[i].clientY; }
-      return {x: sx / t.length, y: sy / t.length};
-    }
-    return {x: ev.clientX, y: ev.clientY};
-  }
-
   function padStart(ev){
     if(ev.cancelable){ ev.preventDefault(); }
     var r = padEl.getBoundingClientRect();
     padCX = r.left + r.width / 2;
     padCY = r.top + r.height / 2;
-    padR = r.width / 2;
+    padR = Math.min(r.width, r.height) / 2;
     var p = pointOf(ev);
     lastX = p.x; lastY = p.y;
     padFromX = p.x; padFromY = p.y;
@@ -384,7 +447,7 @@ PHONE_UI = """<!DOCTYPE html>
     accY += (p.y - lastY) * GAIN;
     lastX = p.x; lastY = p.y;
 
-    var lim = Math.max(8, padR - 40);
+    var lim = Math.max(8, padR - 30);
     var ox = p.x - padCX, oy = p.y - padCY;
     if(ox > lim){ ox = lim; } else if(ox < -lim){ ox = -lim; }
     if(oy > lim){ oy = lim; } else if(oy < -lim){ oy = -lim; }
@@ -422,7 +485,7 @@ PHONE_UI = """<!DOCTYPE html>
     }
   }
 
-  if("ontouchstart" in window){
+  if(TOUCH){
     padEl.addEventListener("touchstart", padStart, {passive:false});
     padEl.addEventListener("touchmove", padMove, {passive:false});
     padEl.addEventListener("touchend", padEnd);
@@ -433,7 +496,235 @@ PHONE_UI = """<!DOCTYPE html>
     window.addEventListener("mouseup", padEnd);
   }
 
-  /* ---------------- no text selection, no long-press menu ---------------- */
+  /* ---------------- mouse wheel ---------------- */
+
+  var wheelEl = document.getElementById("wheel");
+  var wActive = false, wLastY = 0, wAcc = 0, wFlush = 0;
+
+  function wStart(ev){
+    if(ev.cancelable){ ev.preventDefault(); }
+    wActive = true; wAcc = 0; wFlush = 0;
+    wLastY = pointOf(ev).y;
+  }
+
+  function wMove(ev){
+    if(!wActive){ return; }
+    if(ev.cancelable){ ev.preventDefault(); }
+    var y = pointOf(ev).y;
+    wAcc += (wLastY - y);
+    wLastY = y;
+    var now = Date.now();
+    if(now - wFlush >= 55){ wFlush = now; wFlushScroll(); }
+  }
+
+  function wFlushScroll(){
+    var notches = Math.trunc(wAcc / 22);
+    if(!notches){ return; }
+    wAcc -= notches * 22;
+    if(notches > 6){ notches = 6; }
+    if(notches < -6){ notches = -6; }
+    post({cmd:"scroll", amount: notches}, "", true);
+  }
+
+  function wEnd(){
+    if(!wActive){ return; }
+    wActive = false;
+    wFlushScroll();
+  }
+
+  if(TOUCH){
+    wheelEl.addEventListener("touchstart", wStart, {passive:false});
+    wheelEl.addEventListener("touchmove", wMove, {passive:false});
+    wheelEl.addEventListener("touchend", wEnd);
+    wheelEl.addEventListener("touchcancel", wEnd);
+  } else {
+    wheelEl.addEventListener("mousedown", wStart);
+    window.addEventListener("mousemove", wMove);
+    window.addEventListener("mouseup", wEnd);
+  }
+
+  /* ---------------- volume ---------------- */
+
+  var volEl = document.getElementById("vol");
+  var volFill = document.getElementById("volfill");
+  var volThumb = document.getElementById("volthumb");
+  var volNum = document.getElementById("volnum");
+  var muteBtn = document.getElementById("muteBtn");
+  var volLevel = 50, volMuted = false, volKnown = false;
+  var volDragging = false, volPending = null, volSendT = null, volPollT = null;
+
+  function paintVol(){
+    var lv = Math.max(0, Math.min(100, volLevel));
+    volFill.style.height = lv + "%";
+    volThumb.style.bottom = lv + "%";
+    volNum.textContent = volKnown ? (lv + "%") : "--";
+    muteBtn.className = volMuted ? "mutebtn muted" : "mutebtn";
+    muteBtn.textContent = volMuted ? "" : "🔊";
+    muteBtn.setAttribute("aria-label", volMuted ? "الصوت مكتوم" : "الصوت شغال");
+  }
+
+  function refreshVolume(){
+    if(!PIN){ return; }
+    fetch("/api/volume?pin=" + encodeURIComponent(PIN), {cache:"no-store"})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(!j || !j.ok){ return; }
+        if(!j.known){ volKnown = false; paintVol(); return; }
+        volKnown = true;
+        volMuted = !!j.muted;
+        if(!volDragging){ volLevel = j.level; }
+        paintVol();
+      })
+      .catch(function(){});
+  }
+
+  function startVolPoll(){
+    stopVolPoll();
+    if(!PIN){ return; }
+    refreshVolume();
+    volPollT = window.setInterval(refreshVolume, 2000);
+  }
+
+  function stopVolPoll(){
+    if(volPollT){ window.clearInterval(volPollT); volPollT = null; }
+  }
+
+  function sendVolNow(){
+    volSendT = null;
+    if(volPending === null){ return; }
+    var lv = volPending;
+    volPending = null;
+    post({cmd:"volume_set", level: lv}, "", true);
+  }
+
+  function setVolume(level, now){
+    level = Math.max(0, Math.min(100, Math.round(level)));
+    volLevel = level;
+    volKnown = true;
+    volPending = level;
+    paintVol();
+    if(now){ sendVolNow(); return; }
+    if(!volSendT){ volSendT = window.setTimeout(sendVolNow, 70); }
+  }
+
+  function stepVolume(delta){
+    if(volKnown){ setVolume(volLevel + delta, true); }
+    else { post({cmd:"volume_step", delta: delta}, "", true); }
+  }
+
+  function volLevelFromY(y){
+    var r = volEl.getBoundingClientRect();
+    if(r.height < 10){ return volLevel; }
+    var t = 1 - (y - r.top) / r.height;
+    return Math.max(0, Math.min(100, Math.round(t * 100)));
+  }
+
+  function volStart(ev){
+    if(ev.cancelable){ ev.preventDefault(); }
+    volDragging = true;
+    setVolume(volLevelFromY(pointOf(ev).y), true);
+    if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }
+  }
+
+  function volMove(ev){
+    if(!volDragging){ return; }
+    if(ev.cancelable){ ev.preventDefault(); }
+    var lv = volLevelFromY(pointOf(ev).y);
+    if(lv !== volLevel){ setVolume(lv); }
+  }
+
+  function volEnd(){
+    if(!volDragging){ return; }
+    volDragging = false;
+    sendVolNow();
+    window.setTimeout(refreshVolume, 350);
+  }
+
+  if(TOUCH){
+    volEl.addEventListener("touchstart", volStart, {passive:false});
+    volEl.addEventListener("touchmove", volMove, {passive:false});
+    volEl.addEventListener("touchend", volEnd);
+    volEl.addEventListener("touchcancel", volEnd);
+  } else {
+    volEl.addEventListener("mousedown", volStart);
+    window.addEventListener("mousemove", volMove);
+    window.addEventListener("mouseup", volEnd);
+  }
+
+  function bindHold(el, fn){
+    var wait = null, rep = null;
+    function start(ev){
+      if(ev.cancelable){ ev.preventDefault(); }
+      fn();
+      wait = window.setTimeout(function(){
+        rep = window.setInterval(fn, 90);
+      }, 380);
+    }
+    function stop(){
+      if(wait){ window.clearTimeout(wait); wait = null; }
+      if(rep){ window.clearInterval(rep); rep = null; }
+    }
+    if(TOUCH){
+      el.addEventListener("touchstart", start, {passive:false});
+      el.addEventListener("touchend", stop);
+      el.addEventListener("touchcancel", stop);
+    } else {
+      el.addEventListener("mousedown", start);
+      el.addEventListener("mouseup", stop);
+      el.addEventListener("mouseleave", stop);
+    }
+  }
+
+  bindHold(document.getElementById("volUp"), function(){ stepVolume(VOL_STEP); });
+  bindHold(document.getElementById("volDn"), function(){ stepVolume(-VOL_STEP); });
+
+  muteBtn.addEventListener("click", function(){
+    volMuted = !volMuted;
+    paintVol();
+    post({cmd:"mute_set", muted: volMuted}, "", true);
+    window.setTimeout(refreshVolume, 350);
+  });
+
+  /* ---------------- swipe between tabs ---------------- */
+
+  var swipe = null, swallowClick = false;
+
+  function inDeadZone(el){
+    if(!el || !el.closest){ return false; }
+    return !!el.closest("#pad, #vol, #wheel, #kbd, input, textarea");
+  }
+
+  document.addEventListener("touchstart", function(ev){
+    if(ev.touches.length !== 1){ swipe = null; return; }
+    if(inDeadZone(ev.target)){ swipe = null; return; }
+    var t = ev.touches[0];
+    swipe = {x: t.clientX, y: t.clientY, t: Date.now()};
+  }, {passive:true});
+
+  document.addEventListener("touchend", function(ev){
+    if(!swipe){ return; }
+    var s = swipe;
+    swipe = null;
+    var t = ev.changedTouches[0];
+    if(!t){ return; }
+    var dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if(Math.abs(dx) < 60 || Math.abs(dy) > 60 || Date.now() - s.t > 800){ return; }
+    swallowClick = true;
+    window.setTimeout(function(){ swallowClick = false; }, 400);
+    var i = TABS.indexOf(current);
+    var n = (i + (dx > 0 ? 1 : -1) + TABS.length) % TABS.length;
+    showTab(TABS[n]);
+    say(TABS[n] === "mouse" ? "الماوس" : (TABS[n] === "keys" ? "الكيبورد" : "المزيد"));
+  }, {passive:true});
+
+  document.addEventListener("click", function(ev){
+    if(!swallowClick){ return; }
+    swallowClick = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
+
+  /* ---------------- no selection, no long-press menu ---------------- */
 
   function isField(el){
     if(!el || !el.tagName){ return false; }
@@ -453,7 +744,7 @@ PHONE_UI = """<!DOCTYPE html>
 
   document.addEventListener("dragstart", function(ev){ ev.preventDefault(); });
 
-  /* ---------------- tabs ---------------- */
+  /* ---------------- tabs by click ---------------- */
 
   document.addEventListener("click", function(ev){
     var t = ev.target.closest ? ev.target.closest("[data-tab]") : null;
@@ -461,69 +752,313 @@ PHONE_UI = """<!DOCTYPE html>
     showTab(t.getAttribute("data-tab"));
   });
 
-  /* ---------------- buttons ---------------- */
+  /* ---------------- keyboard ---------------- */
 
-  document.addEventListener("click", function(ev){
-    var b = ev.target.closest ? ev.target.closest("button[data-act]") : null;
-    if(!b){ return; }
-    var a = b.getAttribute("data-act");
-    if(a === "move"){
-      var mx = Number(b.getAttribute("data-dx"));
-      var my = Number(b.getAttribute("data-dy"));
-      var word;
-      if(my < 0){ word = mx < 0 ? "فوق شمال" : (mx > 0 ? "فوق يمين" : "فوق"); }
-      else if(my > 0){ word = mx < 0 ? "تحت شمال" : (mx > 0 ? "تحت يمين" : "تحت"); }
-      else { word = mx < 0 ? "شمال" : "يمين"; }
-      post({cmd:"move", dx: mx * STEP, dy: my * STEP}, word);
-    } else if(a === "click"){
-      var btn = b.getAttribute("data-button") || "left";
-      var cnt = Number(b.getAttribute("data-count") || "1");
-      var w = btn === "right" ? "كليك يمين" : (cnt === 2 ? "دبل كليك" : "دوس");
-      post({cmd:"click", button:btn, count:cnt}, w);
-    } else if(a === "scroll"){
-      var am = Number(b.getAttribute("data-amount") || "1");
-      post({cmd:"scroll", amount:am}, am > 0 ? "سكرول لفوق" : "سكرول لتحت");
-    } else if(a === "key"){
-      post({cmd:"key", key:b.getAttribute("data-key")}, b.textContent.trim());
-    } else if(a === "combo"){
-      post({cmd:"combo", combo:b.getAttribute("data-combo")}, b.textContent.trim());
-    } else if(a === "open"){
-      post({cmd:"open", target:b.getAttribute("data-target")}, "بيفتح " + b.textContent.trim());
-    } else if(a === "media"){
-      post({cmd:"media", media:b.getAttribute("data-media")}, b.textContent.trim());
-    } else if(a === "lock"){
-      post({cmd:"lock"}, "بيقفل الكمبيوتر");
-    }
-  });
+  var kbdEl = document.getElementById("kbd");
+  var bubbleEl = document.getElementById("bubble");
+  var langAR = document.getElementById("langAR");
+  var langEN = document.getElementById("langEN");
+  var K_LANG = "ar";
+  var mods = {ctrl: false, shift: false, alt: false, win: false};
 
-  function sendTyped(){
-    var v = txt.value;
-    if(!v){ say("مفيش كلام مكتوب"); return; }
-    post({cmd:"type", text:v}, "اتكتب على الكمبيوتر", false, function(){
-      txt.value = "";
-      try { txt.focus(); } catch(e){}
-    });
+  var SHIFTED = {
+    "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&",
+    "8": "*", "9": "(", "0": ")", "-": "_", "=": "+", "[": "{", "]": "}",
+    ";": ":", "'": String.fromCharCode(34), ",": "<", ".": ">", "/": "?",
+    "`": "~"
+  };
+
+  var DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
+
+  var EN_ROWS = [
+    ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"],
+    ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";", "'"],
+    ["z", "x", "c", "v", "b", "n", "m", ",", ".", "/"]
+  ];
+
+  var AR_ROWS = [
+    ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"],
+    ["ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"],
+    ["ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ"]
+  ];
+
+  function mk(l, o){
+    var d = o || {};
+    d.l = l;
+    return d;
   }
 
-  document.getElementById("sendText").addEventListener("click", sendTyped);
+  function letterKey(ch){
+    var d = mk(ch, {c: ch});
+    if(SHIFTED[ch]){ d.sc = SHIFTED[ch]; }
+    if(ch.length === 1 && ch >= "a" && ch <= "z"){ d.uc = ch.toUpperCase(); }
+    return d;
+  }
 
-  txt.addEventListener("keydown", function(ev){
-    if(ev.key === "Enter" && !ev.shiftKey){
-      ev.preventDefault();
-      sendTyped();
+  function buildRows(){
+    var rows = [], r = [], i;
+
+    r = [mk("Esc", {k: "esc", w: 1.3, cls: "sp"})];
+    for(i = 1; i <= 12; i++){ r.push(mk("F" + i, {k: "f" + i, cls: "sp"})); }
+    r.push(mk("PrtSc", {k: "printscreen", w: 1.5, cls: "sp"}));
+    r.push(mk("Ins", {k: "insert", w: 1.1, cls: "sp"}));
+    r.push(mk("Home", {k: "home", w: 1.4, cls: "sp"}));
+    r.push(mk("PgUp", {k: "pageup", w: 1.4, cls: "sp", hold: true}));
+    r.push(mk("PgDn", {k: "pagedown", w: 1.4, cls: "sp", hold: true}));
+    r.push(mk("End", {k: "end", w: 1.2, cls: "sp"}));
+    r.push(mk("Del", {k: "delete", w: 1.2, cls: "sp", hold: true}));
+    rows.push(r);
+
+    r = [mk("`", {c: "`", sc: "~", cls: "sp"})];
+    for(i = 0; i < DIGITS.length; i++){ r.push(letterKey(DIGITS[i])); }
+    r.push(mk("⌫", {k: "backspace", w: 1.9, cls: "sp", hold: true}));
+    rows.push(r);
+
+    var letters = (K_LANG === "ar") ? AR_ROWS : EN_ROWS;
+
+    r = [mk("Tab", {k: "tab", w: 1.5, cls: "sp", hold: true})];
+    for(i = 0; i < letters[0].length; i++){ r.push(letterKey(letters[0][i])); }
+    if(K_LANG !== "ar"){
+      var bs = String.fromCharCode(92);
+      r.push(mk(bs, {c: bs, sc: "|"}));
+    }
+    rows.push(r);
+
+    r = [mk("Caps", {k: "capslock", w: 1.7, cls: "sp"})];
+    for(i = 0; i < letters[1].length; i++){ r.push(letterKey(letters[1][i])); }
+    r.push(mk("Enter", {k: "enter", w: 2.1, cls: "sp"}));
+    rows.push(r);
+
+    r = [mk("Shift", {m: "shift", w: 2.2, cls: "sp"})];
+    for(i = 0; i < letters[2].length; i++){ r.push(letterKey(letters[2][i])); }
+    r.push(mk("Shift", {m: "shift", w: 2.2, cls: "sp"}));
+    rows.push(r);
+
+    r = [mk("Ctrl", {m: "ctrl", w: 1.5, cls: "sp"}),
+         mk("⊞", {m: "win", w: 1.2, cls: "sp"}),
+         mk("Alt", {m: "alt", w: 1.3, cls: "sp"}),
+         mk("مسافة", {c: " ", w: 5.5, cls: "sp", hold: true}),
+         mk("Alt", {m: "alt", w: 1.3, cls: "sp"}),
+         mk("Ctrl", {m: "ctrl", w: 1.5, cls: "sp"})];
+    var arrows = [["←", "left"], ["↑", "up"], ["↓", "down"], ["→", "right"]];
+    for(i = 0; i < arrows.length; i++){
+      r.push(mk(arrows[i][0], {k: arrows[i][1], w: 1.1, cls: "sp", hold: true}));
+    }
+    rows.push(r);
+
+    return rows;
+  }
+
+  var bubbleT = null;
+
+  function showBubble(txt){
+    if(!txt){ return; }
+    bubbleEl.textContent = txt;
+    bubbleEl.className = "bubble show";
+    if(bubbleT){ window.clearTimeout(bubbleT); }
+    bubbleT = window.setTimeout(function(){ bubbleEl.className = "bubble"; }, 900);
+  }
+
+  function refreshModKeys(){
+    var els = kbdEl.querySelectorAll(".key.mod");
+    for(var i = 0; i < els.length; i++){
+      var el = els[i];
+      var t = el.textContent;
+      var on = false;
+      if(t === "Ctrl"){ on = mods.ctrl; }
+      else if(t === "Shift"){ on = mods.shift; }
+      else if(t === "Alt"){ on = mods.alt; }
+      else if(t === "⊞"){ on = mods.win; }
+      el.className = "key sp mod" + (on ? " on" : "");
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  function clearMods(){
+    mods.ctrl = false; mods.shift = false; mods.alt = false; mods.win = false;
+    refreshModKeys();
+  }
+
+  function act(d){
+    if(d.m){
+      mods[d.m] = !mods[d.m];
+      refreshModKeys();
+      say(d.l + (mods[d.m] ? " شغال" : " مقفول"));
+      return;
+    }
+
+    var list = [];
+    if(mods.ctrl){ list.push("ctrl"); }
+    if(mods.shift){ list.push("shift"); }
+    if(mods.alt){ list.push("alt"); }
+    if(mods.win){ list.push("win"); }
+
+    var shown = d.l;
+
+    if(d.c !== undefined){
+      var ch = d.c;
+      if(mods.shift){
+        if(d.sc){ ch = d.sc; }
+        else if(d.uc){ ch = d.uc; }
+      }
+      shown = ch;
+      var onlyShift = (list.length === 1 && list[0] === "shift");
+      if(list.length && !onlyShift && ch.length === 1 &&
+         ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") ||
+          (ch >= "0" && ch <= "9"))){
+        post({cmd: "combo", combo: list.join("+") + "+" + ch.toLowerCase()}, "", true);
+      } else {
+        post({cmd: "type", text: ch}, "", true);
+      }
+    } else if(d.k){
+      if(list.length){
+        post({cmd: "combo", combo: list.join("+") + "+" + d.k}, "", true);
+      } else {
+        post({cmd: "key", key: d.k}, "", true);
+      }
+    }
+
+    showBubble(shown);
+    clearMods();
+  }
+
+  function bindKey(el, d){
+    var wait = null, rep = null;
+
+    function down(ev){
+      if(ev.cancelable){ ev.preventDefault(); }
+      if(el.className.indexOf("pressed") < 0){ el.className += " pressed"; }
+      act(d);
+      if(d.hold){
+        wait = window.setTimeout(function(){
+          rep = window.setInterval(function(){ act(d); }, 85);
+        }, 400);
+      }
+    }
+
+    function up(){
+      if(wait){ window.clearTimeout(wait); wait = null; }
+      if(rep){ window.clearInterval(rep); rep = null; }
+      el.className = el.className.replace(" pressed", "");
+    }
+
+    if(TOUCH){
+      el.addEventListener("touchstart", down, {passive:false});
+      el.addEventListener("touchend", up);
+      el.addEventListener("touchcancel", up);
+    } else {
+      el.addEventListener("mousedown", down);
+      el.addEventListener("mouseup", up);
+      el.addEventListener("mouseleave", up);
+    }
+  }
+
+  function makeKey(d){
+    var el = document.createElement("button");
+    el.type = "button";
+    el.className = "key" + (d.cls ? " " + d.cls : "") + (d.m ? " mod" : "");
+    el.textContent = d.l;
+    el.style.flexGrow = String(d.w || 1);
+    el.style.flexBasis = "0";
+    el.style.flexShrink = "1";
+    bindKey(el, d);
+    return el;
+  }
+
+  function renderKbd(){
+    kbdEl.innerHTML = "";
+    var rows = buildRows();
+    var i, j;
+    for(i = 0; i < rows.length; i++){
+      var rowEl = document.createElement("div");
+      rowEl.className = "krow";
+      for(j = 0; j < rows[i].length; j++){
+        rowEl.appendChild(makeKey(rows[i][j]));
+      }
+      kbdEl.appendChild(rowEl);
+    }
+    refreshModKeys();
+  }
+
+  function setLang(which){
+    K_LANG = which;
+    langAR.className = which === "ar" ? "lang on" : "lang";
+    langEN.className = which === "en" ? "lang on" : "lang";
+    clearMods();
+    renderKbd();
+    say(which === "ar" ? "كيبورد عربي" : "كيبورد انجليزي");
+  }
+
+  langAR.addEventListener("click", function(){ setLang("ar"); });
+  langEN.addEventListener("click", function(){ setLang("en"); });
+
+  /* ---------------- open + power ---------------- */
+
+  function doOpen(){
+    var v = openIn.value.trim();
+    if(!v){ say("اكتب اسم البرنامج أو اللينك"); return; }
+    post({cmd: "open", target: v}, "بيفتح " + v);
+  }
+
+  document.getElementById("openBtn").addEventListener("click", doOpen);
+
+  openIn.addEventListener("keydown", function(ev){
+    if(ev.key === "Enter"){ ev.preventDefault(); doOpen(); }
+  });
+
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-act]") : null;
+    if(!b){ return; }
+    if(b.getAttribute("data-act") === "open"){
+      post({cmd: "open", target: b.getAttribute("data-target")}, "بيفتح");
     }
   });
 
-  document.getElementById("openBtn").addEventListener("click", function(){
-    var v = openIn.value.trim();
-    if(!v){ say("اكتب اسم البرنامج أو اللينك"); return; }
-    post({cmd:"open", target:v}, "بيفتح");
+  var armedPower = null, armedT = null;
+
+  function disarm(btn){
+    if(!btn){ return; }
+    var lbl = btn.querySelector(".lbl");
+    if(lbl){ lbl.textContent = btn.getAttribute("data-label"); }
+    btn.className = btn.getAttribute("data-base");
+  }
+
+  function armReset(){
+    var all = document.querySelectorAll("[data-power]");
+    for(var i = 0; i < all.length; i++){ disarm(all[i]); }
+    armedPower = null;
+    if(armedT){ window.clearTimeout(armedT); armedT = null; }
+  }
+
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-power]") : null;
+    if(!b){ return; }
+    var action = b.getAttribute("data-power");
+    if(action === "sleep"){
+      post({cmd: "power", action: action}, "سكون");
+      return;
+    }
+    if(armedPower === action){
+      armReset();
+      post({cmd: "power", action: action}, "بنفذ");
+      return;
+    }
+    armReset();
+    armedPower = action;
+    var lbl = b.querySelector(".lbl");
+    if(lbl){ lbl.textContent = "دوس تاني"; }
+    b.className = b.getAttribute("data-base") + " on";
+    say("دوس تاني عشان تتأكد");
+    armedT = window.setTimeout(armReset, 3500);
   });
 
   document.getElementById("testBtn").addEventListener("click", function(){
     ping();
+    refreshVolume();
     say("بجرب الاتصال");
   });
+
+  /* ---------------- speeds ---------------- */
 
   var speedBtns = {
     slow: document.getElementById("speedSlow"),
@@ -544,6 +1079,8 @@ PHONE_UI = """<!DOCTYPE html>
   speedBtns.mid.addEventListener("click", function(){ setSpeed("mid"); });
   speedBtns.fast.addEventListener("click", function(){ setSpeed("fast"); });
 
+  /* ---------------- gate + init ---------------- */
+
   document.getElementById("gateBtn").addEventListener("click", function(){
     var v = document.getElementById("pin").value.replace(/[^0-9]/g, "");
     if(v.length < 4){ say("اكتب الرقم كامل"); return; }
@@ -557,9 +1094,19 @@ PHONE_UI = """<!DOCTYPE html>
   });
 
   (function init(){
+    var pw = document.querySelectorAll("[data-power]");
+    for(var i = 0; i < pw.length; i++){
+      var lbl = pw[i].querySelector(".lbl");
+      pw[i].setAttribute("data-label", lbl ? lbl.textContent : "");
+      pw[i].setAttribute("data-base", pw[i].className);
+    }
+
+    paintVol();
+    renderKbd();
+
     var saved = null;
     try { saved = localStorage.getItem("pcctl_tab"); } catch(e){}
-    if(saved){ showTab(saved); }
+    if(saved && TABS.indexOf(saved) >= 0){ showTab(saved); } else { showTab("mouse"); }
 
     var q = null;
     try { q = new URLSearchParams(window.location.search); } catch(e){}
@@ -826,6 +1373,128 @@ def _utf16_units(ch):
     return [b[i] | (b[i + 1] << 8) for i in range(0, len(b), 2)]
 
 
+class _GUID(ctypes.Structure):
+    _fields_ = [("Data1", ctypes.c_ulong), ("Data2", ctypes.c_ushort),
+                ("Data3", ctypes.c_ushort), ("Data4", ctypes.c_ubyte * 8)]
+
+
+def _guid(text):
+    import uuid
+    u = uuid.UUID(text.strip("{}"))
+    g = _GUID()
+    g.Data1 = u.time_low
+    g.Data2 = u.time_mid
+    g.Data3 = u.time_hi_version
+    for i, b in enumerate(u.bytes[8:]):
+        g.Data4[i] = b
+    return g
+
+
+_audio_lock = threading.Lock()
+CLSID_MMDEVICE = "{BCDE0395-E52F-467C-8E3D-C4579291692E}"
+IID_MMDEVICE_ENUM = "{A95664D2-9614-4F35-A746-DE8DB63617E6}"
+IID_ENDPOINT_VOLUME = "{5CDF2C82-841E-4546-9722-0CF74078229A}"
+
+
+def _vtbl(ptr, index, argtypes):
+    table = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(table[index])
+
+
+def _endpoint_volume():
+    """مؤشر IAudioEndpointVolume للجهاز الافتراضي، أو None."""
+    if not IS_WIN:
+        return None
+    try:
+        ole32 = ctypes.WinDLL("ole32")
+        try:
+            ole32.CoInitialize(None)
+        except Exception:
+            pass
+        clsid = _guid(CLSID_MMDEVICE)
+        iid_enum = _guid(IID_MMDEVICE_ENUM)
+        iid_vol = _guid(IID_ENDPOINT_VOLUME)
+        p_enum = ctypes.c_void_p()
+        hr = ole32.CoCreateInstance(ctypes.byref(clsid), None, 1,
+                                    ctypes.byref(iid_enum), ctypes.byref(p_enum))
+        if hr != 0 or not p_enum:
+            return None
+        get_default = _vtbl(p_enum, 4, [ctypes.c_int, ctypes.c_int,
+                                        ctypes.POINTER(ctypes.c_void_p)])
+        p_dev = ctypes.c_void_p()
+        hr = get_default(p_enum, 0, 0, ctypes.byref(p_dev))
+        if hr != 0 or not p_dev:
+            return None
+        activate = _vtbl(p_dev, 3, [ctypes.POINTER(_GUID), ctypes.c_ulong,
+                                    ctypes.c_void_p,
+                                    ctypes.POINTER(ctypes.c_void_p)])
+        p_vol = ctypes.c_void_p()
+        hr = activate(p_dev, ctypes.byref(iid_vol), 1, None, ctypes.byref(p_vol))
+        if hr != 0 or not p_vol:
+            return None
+        return p_vol
+    except Exception:
+        return None
+
+
+def _release(ptr):
+    try:
+        _vtbl(ptr, 2, [])(ptr)
+    except Exception:
+        pass
+
+
+def audio_state():
+    """{"level": 0-100, "muted": bool} من ويندوز نفسه، أو None لو مش متاح."""
+    with _audio_lock:
+        p = _endpoint_volume()
+        if not p:
+            return None
+        try:
+            get_level = _vtbl(p, 9, [ctypes.POINTER(ctypes.c_float)])
+            lvl = ctypes.c_float()
+            if get_level(p, ctypes.byref(lvl)) != 0:
+                return None
+            get_mute = _vtbl(p, 15, [ctypes.POINTER(ctypes.c_int)])
+            mut = ctypes.c_int()
+            if get_mute(p, ctypes.byref(mut)) != 0:
+                return None
+            return {"level": int(round(lvl.value * 100)), "muted": bool(mut.value)}
+        except Exception:
+            return None
+        finally:
+            _release(p)
+
+
+def audio_set_level(percent):
+    with _audio_lock:
+        p = _endpoint_volume()
+        if not p:
+            return False
+        try:
+            value = max(0.0, min(1.0, float(percent) / 100.0))
+            set_level = _vtbl(p, 7, [ctypes.c_float, ctypes.c_void_p])
+            return set_level(p, ctypes.c_float(value), None) == 0
+        except Exception:
+            return False
+        finally:
+            _release(p)
+
+
+def audio_set_mute(muted):
+    with _audio_lock:
+        p = _endpoint_volume()
+        if not p:
+            return False
+        try:
+            set_mute = _vtbl(p, 14, [ctypes.c_int, ctypes.c_void_p])
+            return set_mute(p, 1 if muted else 0, None) == 0
+        except Exception:
+            return False
+        finally:
+            _release(p)
+
+
 class ActionError(Exception):
     pass
 
@@ -929,6 +1598,24 @@ class WindowsPC(object):
         if _user32 is None or not _user32.LockWorkStation():
             raise ActionError("مش قادر أقفل الكمبيوتر")
 
+    def power(self, what):
+        what = str(what or "").lower()
+        try:
+            if what == "shutdown":
+                subprocess.Popen(["shutdown", "/s", "/t", "0"])
+            elif what == "restart":
+                subprocess.Popen(["shutdown", "/r", "/t", "0"])
+            elif what == "sleep":
+                ctypes.windll.powrprof.SetSuspendState(0, 1, 0)
+            elif what == "lock":
+                self.lock()
+            else:
+                raise ActionError("أمر طاقة مش معروف")
+        except ActionError:
+            raise
+        except Exception as exc:
+            raise ActionError("مش قادر أنفذ الأمر (%s)" % exc)
+
     MEDIA_ALIASES = {"mute": "volume_mute", "volume_mute": "volume_mute",
                      "volume_up": "volume_up", "volume_down": "volume_down",
                      "play_pause": "media_play_pause", "play": "media_play_pause",
@@ -948,7 +1635,7 @@ class NoBackend(object):
     def _no(self, *a, **k):
         raise ActionError("البرنامج ده متظبط لويندوز بس. النظام الحالي: %s" % sys.platform)
 
-    move = click = scroll = tap = combo = type_text = open = lock = media = _no
+    move = click = scroll = tap = combo = type_text = open = lock = media = power = _no
 
 
 def make_backend():
@@ -1010,6 +1697,29 @@ def run_action(pc, data):
         return "بيقفل"
     if cmd == "media":
         pc.media(data.get("media"))
+        return "تم"
+    if cmd == "volume_step":
+        delta = _int(data.get("delta"), 2, -50, 50)
+        state = audio_state()
+        if state is None:
+            pc.media("volume_up" if delta > 0 else "volume_down")
+            return "الصوت اتغير"
+        new_level = max(0, min(100, state["level"] + delta))
+        if not audio_set_level(new_level):
+            raise ActionError("مش قادر أغير الصوت")
+        return "الصوت %d" % new_level
+    if cmd == "volume_set":
+        level = _int(data.get("level"), 0, 0, 100)
+        if not audio_set_level(level):
+            raise ActionError("مش قادر أغير الصوت")
+        return "الصوت %d" % level
+    if cmd == "mute_set":
+        want = bool(data.get("muted"))
+        if not audio_set_mute(want):
+            raise ActionError("مش قادر أغير الكتم")
+        return "مكتوم" if want else "الصوت رجع"
+    if cmd == "power":
+        pc.power(data.get("action"))
         return "تم"
     raise ActionError("أمر مش معروف")
 
@@ -1096,6 +1806,18 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "auth": res == "ok",
                              "name": socket.gethostname(),
                              "version": VERSION})
+            return
+        if path == "/api/volume":
+            qs = parse_qs(parts.query)
+            if app.check_pin(qs.get("pin", [None])[0]) != "ok":
+                self._json(403, {"ok": False, "auth": True, "error": "الرقم غلط"})
+                return
+            state = audio_state()
+            if state is None:
+                self._json(200, {"ok": True, "known": False})
+                return
+            self._json(200, {"ok": True, "known": True,
+                             "level": state["level"], "muted": state["muted"]})
             return
         if path == "/favicon.ico":
             self._send(204, b"")
@@ -1350,6 +2072,8 @@ def main(argv=None):
                         help="مكتوم (ده الافتراضي)")
     parser.add_argument("--speech", action="store_true",
                         help="شغّل الصوت في التشغيل ده من غير ما تفتكره")
+    parser.add_argument("--test-volume", action="store_true",
+                        help="يطبع مستوى الصوت الحالي ويقفل")
     parser.add_argument("--fix-firewall", action="store_true",
                         help="يضيف قاعدة في جدار الحماية عشان الفون يوصل (مرة واحدة)")
     args = parser.parse_args(argv)
@@ -1362,6 +2086,15 @@ def main(argv=None):
         SPEECH_ON[0] = False
     if args.speech:
         SPEECH_ON[0] = True
+
+    if args.test_volume:
+        state = audio_state()
+        if state is None:
+            print("مش قادر أقرا مستوى الصوت من ويندوز على الجهاز ده.")
+        else:
+            print("مستوى الصوت: %d%%   مكتوم: %s"
+                  % (state["level"], "أيوه" if state["muted"] else "لأ"))
+        return 0
 
     if args.fix_firewall:
         add_firewall_rule(args.port)
