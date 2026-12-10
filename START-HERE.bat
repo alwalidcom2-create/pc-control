@@ -1,7 +1,9 @@
 @echo off
+rem Run from the folder this file lives in, whatever it is called.
+cd /d "%~dp0"
+if errorlevel 1 pushd "%~dp0"
 chcp 65001 >nul
 title PC Control
-cd /d "%~dp0"
 
 set "PY="
 where py >nul 2>nul
