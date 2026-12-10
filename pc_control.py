@@ -44,9 +44,15 @@ PHONE_UI = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#07070a">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="التحكم">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <title>جهاز التحكم</title>
 <style>
   :root{color-scheme:dark;
@@ -172,15 +178,16 @@ PHONE_UI = """<!DOCTYPE html>
   .kbdhint{flex:1;display:flex;align-items:center;justify-content:center;
     font-size:11px;color:var(--muted)}
   .kbd{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;direction:ltr;
-    background:#08080d;border:1px solid #1a1a26;border-radius:14px;padding:5px}
+    background:#08080d;border:1px solid #1a1a26;border-radius:14px;padding:5px;
+    font-size:21px}
   .krow{flex:1;min-height:0;display:flex;gap:5px}
   .key{flex:1;min-width:0;height:100%;display:flex;align-items:center;
     justify-content:center;background:linear-gradient(180deg,#1b1b26,#101018);
     border:1px solid #2a2a38;border-radius:9px;color:#e8e8f0;
-    font-size:21px;font-weight:600;line-height:1;white-space:nowrap;
+    font-size:1em;font-weight:600;line-height:1;white-space:nowrap;
     overflow:hidden;padding:0 2px}
-  .key.sp{font-size:12px;color:#b9b9cc;letter-spacing:-.2px}
-  .key.wide{font-size:14px}
+  .key.sp{font-size:.58em;color:#b9b9cc;letter-spacing:-.2px}
+  .key.wide{font-size:.68em}
   .key.pressed{background:linear-gradient(180deg,#123a5e,#0b2340);
     border-color:var(--neon);
     color:#e2f6ff;box-shadow:0 0 0 1px var(--neon),0 0 14px rgba(56,189,248,.85),
@@ -196,13 +203,26 @@ PHONE_UI = """<!DOCTYPE html>
   .bubble.show{opacity:1;transform:translate(-50%,0)}
 
   .kbdrot{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;
-    flex-direction:column;gap:5px;min-height:0}
-  body.rot #app{position:fixed;top:0;left:100%;width:100vh;height:100vw;
-    transform-origin:0 0;transform:rotate(90deg);padding:6px}
-  body.rot.flip #app{top:100%;left:0;transform:rotate(-90deg)}
+    flex-direction:row;gap:5px;min-height:0;min-width:0}
+  .kbdmain{flex:1 1 auto;min-width:0;min-height:0;position:relative;
+    display:flex;flex-direction:column;gap:5px}
+  body.rot #app{position:fixed;top:0;left:var(--vvw,100vw);
+    width:var(--appw,100vh);height:var(--apph,100vw);
+    transform-origin:0 0;transform:rotate(90deg);padding:5px}
+  body.rot.flip #app{top:var(--vvh,100vh);left:0;transform:rotate(-90deg)}
+  body.rot .kbdrot{flex-direction:column}
+  body.rot .kbar{flex:0 0 40px;flex-direction:row;width:auto;padding:0 1px}
+  body.short .brand{display:none}
+  body.short .kbdbar{flex:0 0 26px;height:26px}
   body.rot .bar{display:none}
   body.kbpage .bar,body.kbpage .tabs{display:none}
   body.kbpage .stage{flex:1}
+
+  /* fallback للمتصفحات القديمة اللي مش بتعرف gap في flex (كروم أقل من 84) */
+  @supports not (gap: 1px){
+    .kbar button,.krow .key,.quick button,.prow button,.vlist button,
+    .brand button,.tabs .tab{margin:2px}
+  }
 
   /* ---------- branding row (every page) ---------- */
   .brand{flex:0 0 30px;display:flex;align-items:center;gap:6px;padding:0 4px}
@@ -225,11 +245,18 @@ PHONE_UI = """<!DOCTYPE html>
   .bwa svg{width:17px;height:17px;display:block}
 
   /* ---------- keyboard top row (media / power) ---------- */
-  .kbar{flex:0 0 42px;display:flex;gap:5px;padding:0 1px}
-  .kbar button{flex:1 1 0;min-width:0;display:flex;align-items:center;
-    justify-content:center;padding:0;border-radius:11px;
-    background:linear-gradient(#c2740b,#7c3f08);border:1px solid #f0a531;
-    color:#ffeccd;transition:transform .07s}
+  .kbar{flex:0 0 46px;width:46px;min-height:0;display:flex;
+    flex-direction:column;gap:5px;padding:1px 0}
+  .kbar button{flex:1 1 0;min-width:0;min-height:0;display:flex;
+    align-items:center;justify-content:center;padding:0;border-radius:11px;
+    background:linear-gradient(#2b3240,#191e27);border:1px solid #3d4658;
+    color:#cfd9e8;transition:transform .07s}
+  .kbar button.k-sleep{background:linear-gradient(#c2740b,#7c3f08);
+    border-color:#f0a531;color:#ffeccd}
+  .kbar button.k-restart{background:linear-gradient(#17954a,#0b5a2b);
+    border-color:#22c55e;color:#dcffe9}
+  .kbar button.k-shutdown{background:linear-gradient(#c02626,#6d1414);
+    border-color:#ef4444;color:#ffdede}
   .kbar button svg{width:23px;height:23px;display:block}
   .kbar button.pressed{transform:scale(.93)}
   .kbar button.warn{background:linear-gradient(#c02626,#6d1414);
@@ -317,10 +344,17 @@ PHONE_UI = """<!DOCTYPE html>
   <button type="button" class="primary" id="gateBtn">دخول</button>
 </div>
 
-<div id="app" hidden>
+  <div id="saprobe" aria-hidden="true" style="position:fixed;top:0;left:0;
+    width:0;height:0;visibility:hidden;pointer-events:none;
+    padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)"></div>
+
+  <div id="app" hidden>
   <div class="bar">
     <h1>الكمبيوتر</h1>
     <span class="pill"><span id="dot" class="dot"></span><span id="status">جاري التوصيل</span></span>
+    <button type="button" id="wakeBtn" hidden style="flex:0 0 62px;font-size:11px;
+      background:#14532d;border-color:#22c55e;color:#dcffe9">صحّي</button>
   </div>
 
   <div class="brand" id="brand">
@@ -398,19 +432,22 @@ PHONE_UI = """<!DOCTYPE html>
           <button type="button" class="kico" data-kb="ff" aria-label="لقدام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5 10.5 12l-7 5.5z" fill="currentColor" stroke="none"/><path d="M12.5 6.5 19.5 12l-7 5.5z" fill="currentColor" stroke="none"/></svg></button>
           <button type="button" class="kico" data-kb="volup" aria-label="الصوت أعلى"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6L13 19V5L7.6 9.5z" fill="currentColor" stroke="none"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6"/><path d="M19.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg></button>
           <button type="button" class="kico" data-kb="voldown" aria-label="الصوت أوطى"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6L13 19V5L7.6 9.5z" fill="currentColor" stroke="none"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6"/></svg></button>
-          <button type="button" class="kico" data-power="sleep" data-base="kico" aria-label="سكون"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg></button>
-          <button type="button" class="kico warn" data-power="restart" data-base="kico warn" aria-label="إعادة تشغيل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5V9h-5.5"/></svg></button>
-          <button type="button" class="kico warn" data-power="shutdown" data-base="kico warn" aria-label="إيقاف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v8.5"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></svg></button>
+          <button type="button" class="kico k-sleep" data-screen="off" aria-label="طفي الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg></button>
+          <button type="button" class="kico k-restart" data-power="restart" data-base="kico k-restart" aria-label="إعادة تشغيل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5V9h-5.5"/></svg></button>
+          <button type="button" class="kico k-shutdown" data-power="shutdown" data-base="kico k-shutdown" aria-label="إيقاف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v8.5"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></svg></button>
         </div>
+        <div class="kbdmain">
         <div class="kbdbar">
           <button type="button" class="lang on" id="langAR">عربي</button>
           <button type="button" class="lang" id="langEN">EN</button>
           <div class="kbdhint" id="kbdhint"></div>
+          <button type="button" class="lang" id="fsBtn" aria-label="ملء الشاشة">⛶</button>
           <button type="button" class="lang" id="flipBtn">اقلب</button>
           <button type="button" class="lang" id="backBtn">رجوع</button>
         </div>
         <div id="kbd" class="kbd"></div>
         <div id="bubble" class="bubble"></div>
+        </div>
       </div>
     </section>
 
@@ -484,8 +521,35 @@ PHONE_UI = """<!DOCTYPE html>
 
   function setOnline(on){
     document.getElementById("dot").className = on ? "dot on" : "dot";
-    statusEl.textContent = on ? "متصل" : "مش متصل";
+    statusEl.textContent = on ? "متصل" : "الكمبيوتر نايم أو مش على الشبكة";
+    var wb = document.getElementById("wakeBtn");
+    if(wb){ wb.hidden = !!on; }
   }
+
+  function wakePC(){
+    var wb = document.getElementById("wakeBtn");
+    if(wb){ wb.disabled = true; }
+    say("ببعت أمر تنشيط للكمبيوتر");
+    fetch("/api/do", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({cmd: "wake", pin: PIN}),
+      cache: "no-store"
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if(wb){ wb.disabled = false; }
+      if(j && j.ok){ say(j.say || "بعتت أمر التنشيط"); }
+      else { say("الكمبيوتر نايم. على الواي فاي التنشيط مش بينفع. شغّل KEEP-AWAKE.bat على الكمبيوتر: بيطفي الشاشة بس وبيسيبه متصل."); }
+      window.setTimeout(ping, 4000);
+    }).catch(function(){
+      if(wb){ wb.disabled = false; }
+      say("الكمبيوتر نايم. على الواي فاي التنشيط مش بينفع. شغّل KEEP-AWAKE.bat على الكمبيوتر: بيطفي الشاشة بس وبيسيبه متصل.");
+    });
+  }
+
+  (function(){
+    var wb = document.getElementById("wakeBtn");
+    if(wb){ wb.addEventListener("click", wakePC); }
+  })();
 
   function showGate(msg){
     try { localStorage.removeItem("pcctl_pin"); } catch(e){}
@@ -520,7 +584,10 @@ PHONE_UI = """<!DOCTYPE html>
     try { localStorage.setItem("pcctl_tab", name); } catch(e){}
     if(name === "mouse"){ startVolPoll(); } else { stopVolPoll(); }
     updateRot();
+    if(name === "keys" && !isFull()){ goFull(); }
     lockOrientation(name === "keys");
+    window.setTimeout(syncVP, 200);
+    window.setTimeout(syncVP, 600);
   }
 
   function lockOrientation(on){
@@ -570,6 +637,7 @@ PHONE_UI = """<!DOCTYPE html>
           showGate("الرقم القديم مش شغال. اكتب الرقم الجديد اللي بيقوله الكمبيوتر.");
           return;
         }
+        if(j && j.sw){ applyScreenSize(j); }
         setOnline(!!(j && j.ok));
       })
       .catch(function(){ setOnline(false); });
@@ -624,24 +692,48 @@ PHONE_UI = """<!DOCTYPE html>
     ballEl.style.transform = "translate(" + ox + "px," + oy + "px)";
 
     var now = Date.now();
-    if(now - lastFlush >= 45){ lastFlush = now; flushPad(); }
+    if(now - lastFlush >= 16){ lastFlush = now; flushPad(); }
   }
 
-  function clampSend(v){
-    if(v > MAX_SEND){ return MAX_SEND; }
-    if(v < -MAX_SEND){ return -MAX_SEND; }
-    return v;
+  /* مكان الماوس على الكمبيوتر بنسبة 0..1، وطلب واحد بس في الطريق */
+  var sw = 0, sh = 0, vx = 0, vy = 0, vPos = false;
+  var moveBusy = false, moveDirty = false;
+
+  function applyScreenSize(j){
+    if(!j){ return; }
+    if(j.sw > 0 && j.sh > 0){
+      sw = j.sw; sh = j.sh;
+      if(!vPos){ vx = sw / 2; vy = sh / 2; vPos = true; }
+    }
+  }
+
+  function queueMove(){
+    if(!vPos || sw <= 0 || sh <= 0){ return; }
+    if(moveBusy){ moveDirty = true; return; }
+    moveBusy = true;
+    moveDirty = false;
+    fetch("/api/do", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({cmd: "move", ax: vx / sw, ay: vy / sh, pin: PIN}),
+      cache: "no-store"
+    }).then(function(r){ return r.json(); }).then(function(j){
+      moveBusy = false;
+      if(j && j.ok === false && j.auth){ showGate("الرقم مش مظبوط."); return; }
+      if(moveDirty){ queueMove(); }
+    }).catch(function(){
+      moveBusy = false;
+      setOnline(false);
+    });
   }
 
   function flushPad(){
-    var guard = 0;
-    while(guard++ < 6){
-      var dx = Math.round(accX), dy = Math.round(accY);
-      if(!dx && !dy){ return; }
-      var sx = clampSend(dx), sy = clampSend(dy);
-      accX -= sx; accY -= sy;
-      post({cmd:"move", dx: sx, dy: sy}, "", true);
-    }
+    if(!vPos){ return; }
+    vx += accX; vy += accY;
+    accX = 0; accY = 0;
+    if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
+    if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
+    queueMove();
   }
 
   function padEnd(){
@@ -1567,12 +1659,90 @@ PHONE_UI = """<!DOCTYPE html>
 
   var flipped = false;
 
+  function vpSize(){
+    var vv = window.visualViewport;
+    var w = (vv && vv.width) ? vv.width : window.innerWidth;
+    var h = (vv && vv.height) ? vv.height : window.innerHeight;
+    if(!w || !h){ w = window.innerWidth; h = window.innerHeight; }
+    return {w: Math.round(w), h: Math.round(h)};
+  }
+
+  function safeInsets(){
+    var p = document.getElementById("saprobe");
+    if(!p){ return {t:0,b:0,l:0,r:0}; }
+    var cs = window.getComputedStyle(p);
+    function px(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+    return {t:px(cs.paddingTop), b:px(cs.paddingBottom),
+            l:px(cs.paddingLeft), r:px(cs.paddingRight)};
+  }
+
+  function syncVP(){
+    var s = vpSize();
+    var si = safeInsets();
+    var rs = document.documentElement.style;
+    rs.setProperty("--vvw", s.w + "px");
+    rs.setProperty("--vvh", s.h + "px");
+    /* في وضع التدوير: عرض الصفحة بيبقى ارتفاع الشاشة والعكس */
+    var aw = Math.round(s.h - si.t - si.b);
+    var ah = Math.round(s.w - si.l - si.r);
+    if(aw < 200){ aw = s.h; }
+    if(ah < 200){ ah = s.w; }
+    rs.setProperty("--appw", aw + "px");
+    rs.setProperty("--apph", ah + "px");
+    updateRot();
+    fitKeys();
+  }
+
+  function fitKeys(){
+    var kb = document.getElementById("kbd");
+    if(!kb){ return; }
+    var rows = kb.getElementsByClassName("krow");
+    var n = rows.length;
+    if(!n){ return; }
+    var pad = 10;
+    var gap = 5;
+    var avail = kb.clientHeight - pad;
+    if(avail <= 0){ return; }
+    var rh = Math.floor((avail - gap * (n - 1)) / n);
+    var fs = Math.round(rh * 0.5);
+    if(fs > 22){ fs = 22; }
+    if(fs < 9){ fs = 9; }
+    kb.style.fontSize = fs + "px";
+  }
+
+  function isFull(){
+    var d = document;
+    return !!(d.fullscreenElement || d.webkitFullscreenElement ||
+              d.mozFullScreenElement || d.msFullscreenElement);
+  }
+
+  function goFull(){
+    try {
+      var el = document.documentElement;
+      if(el.requestFullscreen){
+        var p = el.requestFullscreen();
+        if(p && p.catch){ p.catch(function(){}); }
+      } else if(el.webkitRequestFullscreen){
+        el.webkitRequestFullscreen();
+      }
+    } catch(e){}
+  }
+
   function updateRot(){
-    var portrait = window.innerHeight > window.innerWidth;
+    var s = vpSize();
     var onKeys = (current === "keys");
+    var portrait = s.h > s.w;
     var cls = onKeys ? "kbpage" : "";
     if(onKeys && portrait){ cls += flipped ? " rot flip" : " rot"; }
+    if(onKeys && s.h < 330){ cls += " short"; }
     document.body.className = cls;
+    fitKeys();
+  }
+
+  function afterFs(){
+    syncVP();
+    window.setTimeout(syncVP, 250);
+    window.setTimeout(syncVP, 700);
   }
 
   document.getElementById("backBtn").addEventListener("click", function(){
@@ -1585,10 +1755,47 @@ PHONE_UI = """<!DOCTYPE html>
     say(flipped ? "اتقلب" : "رجع زي ما كان");
   });
 
-  window.addEventListener("resize", updateRot);
+  var fsBtn = document.getElementById("fsBtn");
+  if(fsBtn){
+    fsBtn.addEventListener("click", function(){
+      if(isFull()){ try{ document.exitFullscreen(); }catch(e){} }
+      else { goFull(); }
+      afterFs();
+    });
+  }
+
+  window.addEventListener("resize", syncVP);
   window.addEventListener("orientationchange", function(){
-    window.setTimeout(updateRot, 300);
+    window.setTimeout(syncVP, 120);
+    window.setTimeout(syncVP, 400);
+    window.setTimeout(syncVP, 900);
   });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", syncVP);
+    window.visualViewport.addEventListener("scroll", syncVP);
+  }
+  ["fullscreenchange","webkitfullscreenchange"].forEach(function(ev){
+    document.addEventListener(ev, function(){
+      afterFs();
+      lockOrientation(current === "keys" && isFull());
+    });
+  });
+  syncVP();
+
+  function bindScreenBtn(){
+    var list = document.querySelectorAll("[data-screen]");
+    for(var i = 0; i < list.length; i++){
+      (function(el){
+        el.addEventListener("click", function(){
+          var off = el.getAttribute("data-screen") === "off";
+          post({cmd: "screen", on: !off},
+               off ? "الشاشة اتطفت" : "الشاشة رجعت", true);
+          if(off){ say("الشاشة اتطفت. أي لمسة ترجعها"); }
+        });
+      })(list[i]);
+    }
+  }
+  bindScreenBtn();
 
   var armedPower = null, armedT = null;
 
@@ -1788,6 +1995,69 @@ def remember_pin(pin):
     SETTINGS["pin"] = pin
     save_settings()
     return pin
+
+
+def app_dir():
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def startup_dir():
+    base = os.environ.get("APPDATA") or ""
+    if not base:
+        return ""
+    return os.path.join(base, "Microsoft", "Windows", "Start Menu",
+                        "Programs", "Startup")
+
+
+def startup_file():
+    folder = startup_dir()
+    if not folder:
+        return ""
+    return os.path.join(folder, "PC-Control-Autostart.bat")
+
+
+def pythonw_exe():
+    exe = sys.executable or "python.exe"
+    guess = os.path.join(os.path.dirname(exe), "pythonw.exe")
+    if os.path.exists(guess):
+        return guess
+    return exe
+
+
+def autostart_on():
+    target = startup_file()
+    if not target:
+        raise ActionError("مش لاقي فولدر بدء التشغيل")
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        script = os.path.join(app_dir(), "pc_control.py")
+        lines = ["@echo off",
+                 'start "" "%s" "%s"' % (pythonw_exe(), script)]
+        with open(target, "w",
+                  encoding=("mbcs" if os.name == "nt" else "utf-8")) as fh:
+            fh.write("\r\n".join(lines) + "\r\n")
+    except Exception as exc:
+        raise ActionError("مش قادر أفعّل بدء التشغيل (%s)" % exc)
+    SETTINGS["autostart"] = True
+    save_settings()
+    return target
+
+
+def autostart_off():
+    target = startup_file()
+    if target and os.path.exists(target):
+        try:
+            os.remove(target)
+        except Exception as exc:
+            raise ActionError("مش قادر ألغي بدء التشغيل (%s)" % exc)
+    SETTINGS["autostart"] = False
+    save_settings()
+    return target
+
+
+def autostart_state():
+    target = startup_file()
+    return bool(target and os.path.exists(target))
 
 
 def set_speech(on, remember=True):
@@ -2094,11 +2364,52 @@ class ActionError(Exception):
     pass
 
 
+class _POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+def screen_size():
+    if _user32 is None:
+        return 0, 0
+    try:
+        return int(_user32.GetSystemMetrics(0)), int(_user32.GetSystemMetrics(1))
+    except Exception:
+        return 0, 0
+
+
 class WindowsPC(object):
     name = "windows"
 
     def move(self, dx, dy):
+        """حركة نسبية بس بنحط المؤشر في مكانه على طول (SetCursorPos)."""
+        if _user32 is not None:
+            pos = _POINT()
+            try:
+                if _user32.GetCursorPos(ctypes.byref(pos)):
+                    _user32.SetCursorPos(int(pos.x) + int(dx), int(pos.y) + int(dy))
+                    return
+            except Exception:
+                pass
         _send([_mouse_in(dx=dx, dy=dy, flags=MOUSEEVENTF_MOVE)])
+
+    def move_abs(self, x, y):
+        """حركة مطلقة: x و y من 0 لـ 1 بالنسبة لشاشة الكمبيوتر."""
+        if _user32 is None:
+            raise ActionError("مش قادر أحرك الماوس على النظام ده")
+        sw, sh = screen_size()
+        if sw <= 0 or sh <= 0:
+            raise ActionError("مش قادر أعرف مقاس شاشة الكمبيوتر")
+        px = int(round(float(x) * (sw - 1)))
+        py = int(round(float(y) * (sh - 1)))
+        if px < 0:
+            px = 0
+        elif px > sw - 1:
+            px = sw - 1
+        if py < 0:
+            py = 0
+        elif py > sh - 1:
+            py = sh - 1
+        _user32.SetCursorPos(px, py)
 
     def click(self, button="left", count=1):
         table = {"left": (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
@@ -2251,7 +2562,7 @@ class NoBackend(object):
     def _no(self, *a, **k):
         raise ActionError("البرنامج ده متظبط لويندوز بس. النظام الحالي: %s" % sys.platform)
 
-    move = click = scroll = tap = combo = type_text = open = lock = media = power = _no
+    move = move_abs = click = scroll = tap = combo = type_text = open = lock = media = power = _no
     type_clip = _no
 
 
@@ -3086,9 +3397,106 @@ def clipboard_set(text):
         u32.CloseClipboard()
 
 
+SCREEN_OFF = [False]
+
+
+def monitor_power(state):
+    """state 2 = طفي الشاشة، -1 = رجعها."""
+    if _user32 is None:
+        raise ActionError("مش قادر أطفي الشاشة على النظام ده")
+    HWND_BROADCAST = 0xFFFF
+    WM_SYSCOMMAND = 0x0112
+    SC_MONITORPOWER = 0xF170
+    try:
+        _user32.SendMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER,
+                             int(state))
+    except Exception as exc:
+        raise ActionError("مش قادر أتحكم في الشاشة (%s)" % exc)
+
+
+def mac_info():
+    """(mac, iface, wireless) لأول كارت شبكة متوصل."""
+    macs = []
+    iface = ""
+    wireless = False
+    try:
+        out = subprocess.check_output(["getmac", "/v", "/fo", "csv", "/nh"],
+                                      stderr=subprocess.DEVNULL, timeout=8)
+        txt = out.decode("utf-8", "replace")
+        for line in txt.splitlines():
+            line = line.replace('"', "")
+            found = re.findall(r"([0-9A-Fa-f]{2}(?:-|:)[0-9A-Fa-f]{2}"
+                               r"(?:-|:)[0-9A-Fa-f]{2}(?:-|:)[0-9A-Fa-f]{2}"
+                               r"(?:-|:)[0-9A-Fa-f]{2}(?:-|:)[0-9A-Fa-f]{2})",
+                               line)
+            if not found:
+                continue
+            mac = found[0].replace("-", ":").upper()
+            if mac in macs:
+                continue
+            macs.append(mac)
+            low = line.lower()
+            if ("wi-fi" in low or "wifi" in low or "wlan" in low
+                    or "wireless" in low or "لاسلكي" in line):
+                wireless = True
+                if not iface:
+                    iface = line.strip(",")
+    except Exception:
+        pass
+    if not macs:
+        try:
+            import uuid
+            n = uuid.getnode()
+            if (n >> 40) % 2 == 0:
+                macs.append(":".join("%02X" % ((n >> s) & 0xFF)
+                                     for s in range(40, -1, -8)))
+        except Exception:
+            pass
+    return (macs[0] if macs else ""), iface, wireless
+
+
+def wol_send(mac, ip=None):
+    clean = re.sub(r"[^0-9A-Fa-f]", "", str(mac or ""))
+    if len(clean) != 12:
+        raise ActionError("مش لاقي عنوان MAC سليم للكمبيوتر")
+    body = bytes(int(clean[i:i + 2], 16) for i in range(0, 12, 2))
+    packet = b"\xff" * 6 + body * 16
+    targets = ["255.255.255.255"]
+    if ip:
+        bits = str(ip).split(".")
+        if len(bits) == 4:
+            targets.append("%s.%s.%s.255" % (bits[0], bits[1], bits[2]))
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for target in targets:
+            for port in (9, 7):
+                try:
+                    sock.sendto(packet, (target, port))
+                except Exception:
+                    pass
+    finally:
+        sock.close()
+    return targets
+
+
 def run_action(pc, data):
     cmd = str(data.get("cmd") or "").strip().lower()
+    if cmd != "screen" and SCREEN_OFF[0]:
+        SCREEN_OFF[0] = False
+        try:
+            monitor_power(-1)
+        except Exception:
+            pass
     if cmd == "move":
+        if data.get("ax") is not None and data.get("ay") is not None:
+            try:
+                ax = float(data.get("ax"))
+                ay = float(data.get("ay"))
+            except (TypeError, ValueError):
+                raise ActionError("إحداثيات مش مفهومة")
+            pc.move_abs(ax, ay)
+            return "الماوس اتحرك"
         dx = _int(data.get("dx"), 0, -1200, 1200)
         dy = _int(data.get("dy"), 0, -1200, 1200)
         pc.move(dx, dy)
@@ -3146,6 +3554,20 @@ def run_action(pc, data):
     if cmd == "power":
         pc.power(data.get("action"))
         return "تم"
+    if cmd == "screen":
+        on = bool(data.get("on"))
+        monitor_power(-1 if on else 2)
+        SCREEN_OFF[0] = not on
+        return "الشاشة رجعت" if on else "الشاشة اتطفت. أي أمر جديد بيرجعها"
+    if cmd == "wake":
+        mac = str(SETTINGS.get("mac") or "").strip() or mac_info()[0]
+        if not mac:
+            raise ActionError("مش لاقي عنوان MAC للكمبيوتر")
+        wol_send(mac, SETTINGS.get("ip") or None)
+        return "بعتت أمر التنشيط للكمبيوتر"
+    if cmd == "mac":
+        mac, iface, wireless = mac_info()
+        return "MAC: %s" % (mac or "مش معروف")
     raise ActionError("أمر مش معروف")
 
 
@@ -3241,9 +3663,10 @@ class Handler(BaseHTTPRequestHandler):
             qs = parse_qs(parts.query)
             got = qs.get("pin", [None])[0]
             res = app.check_pin(got)
+            sw, sh = screen_size()
             self._json(200, {"ok": True, "auth": res == "ok",
                              "name": socket.gethostname(),
-                             "version": VERSION})
+                             "version": VERSION, "sw": sw, "sh": sh})
             return
         if path == "/api/volume":
             qs = parse_qs(parts.query)
@@ -3256,6 +3679,40 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "known": True,
                              "level": state["level"], "muted": state["muted"]})
+            return
+        if path == "/manifest.json":
+            man = {
+                "name": "جهاز التحكم - وليد فتحي",
+                "short_name": "التحكم",
+                "description": "تحكم في الكمبيوتر من الفون على نفس الواي فاي",
+                "start_url": "/?pin=" + app.pin,
+                "scope": "/",
+                "display": "standalone",
+                "orientation": "any",
+                "background_color": "#07070a",
+                "theme_color": "#07070a",
+                "lang": "ar",
+                "dir": "rtl",
+                "icons": [
+                    {"src": "/icon-192.png", "sizes": "192x192",
+                     "type": "image/png", "purpose": "any"},
+                    {"src": "/icon-512.png", "sizes": "512x512",
+                     "type": "image/png", "purpose": "any"},
+                    {"src": "/icon-maskable-512.png", "sizes": "512x512",
+                     "type": "image/png", "purpose": "maskable"},
+                ],
+            }
+            self._send(200, json.dumps(man, ensure_ascii=False),
+                       "application/manifest+json; charset=utf-8")
+            return
+        if path in ("/icon-192.png", "/icon-512.png",
+                    "/icon-maskable-512.png", "/apple-touch-icon.png"):
+            fp = os.path.join(_HERE, path.lstrip("/"))
+            if os.path.exists(fp):
+                with open(fp, "rb") as fh:
+                    self._send(200, fh.read(), "image/png")
+            else:
+                self._json(404, {"ok": False, "error": "مش موجود"})
             return
         if path == "/favicon.ico":
             self._send(204, b"")
@@ -3476,6 +3933,56 @@ def run_window(app, pc):
              bg="#101018", fg="#8ef0b0", relief="flat", bd=8,
              readonlybackground="#101018").pack(fill="x", padx=24, pady=4)
 
+    mac_var = tk.StringVar(value=("MAC: " + (SETTINGS.get("mac") or "مش معروف")
+                                  + "   (لازم يتظبط في الراوتر/البيوس للتنشيط)"))
+    tk.Label(root, textvariable=mac_var, font=("Consolas", 10), bg="#0b0b0d",
+             fg="#8b8b98").pack(pady=(8, 0))
+
+    opt = tk.Frame(root, bg="#0b0b0d")
+    opt.pack(pady=(10, 0))
+
+    def screen_off_click():
+        try:
+            monitor_power(2)
+            SCREEN_OFF[0] = True
+        except ActionError as exc:
+            try:
+                import tkinter.messagebox as mb
+                mb.showwarning("الشاشة", str(exc))
+            except Exception:
+                pass
+
+    tk.Button(opt, text="طفي الشاشة (الكمبيوتر يفضل شغال)",
+              font=("Segoe UI", 10, "bold"), bg="#3a2a05", fg="#ffe6b0",
+              activebackground="#5a4108", activeforeground="#fff",
+              relief="flat", bd=0, padx=12, pady=6,
+              command=screen_off_click).pack(side="right", padx=4)
+
+    auto_var = tk.StringVar(
+        value=("يشتغل مع الويندوز: شغال" if autostart_state()
+               else "يشتغل مع الويندوز: مقفول"))
+
+    def auto_click():
+        try:
+            if autostart_state():
+                autostart_off()
+            else:
+                autostart_on()
+            auto_var.set("يشتغل مع الويندوز: شغال" if autostart_state()
+                         else "يشتغل مع الويندوز: مقفول")
+        except ActionError as exc:
+            try:
+                import tkinter.messagebox as mb
+                mb.showwarning("بدء التشغيل", str(exc))
+            except Exception:
+                pass
+
+    tk.Button(opt, textvariable=auto_var,
+              font=("Segoe UI", 10, "bold"), bg="#0d2a1b", fg="#b8ffd4",
+              activebackground="#124a2d", activeforeground="#fff",
+              relief="flat", bd=0, padx=12, pady=6,
+              command=auto_click).pack(side="right", padx=4)
+
     tk.Label(root, text="الرقم السري", font=mid, bg="#0b0b0d", fg="#a1a1aa").pack(pady=(14, 0))
     pin_var = tk.StringVar(value=app.pin)
     tk.Label(root, textvariable=pin_var, font=big,
@@ -3611,6 +4118,14 @@ def main(argv=None):
     setup_console()
     global SETTINGS
     SETTINGS = load_settings()
+    try:
+        if not str(SETTINGS.get("mac") or "").strip():
+            _m = mac_info()[0]
+            if _m:
+                SETTINGS["mac"] = _m
+                save_settings()
+    except Exception:
+        pass
     SPEECH_ON[0] = bool(SETTINGS.get("speech", False))
     if args.no_speech:
         SPEECH_ON[0] = False
