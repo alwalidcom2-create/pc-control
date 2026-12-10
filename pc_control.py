@@ -1889,8 +1889,10 @@ PHONE_UI = """<!DOCTYPE html>
     voldown: {cmd: "volume_step", delta: -4, msg: "الصوت أوطى", hold: true},
     prev: {cmd: "media", media: "prev", msg: "اللي قبله"},
     next: {cmd: "media", media: "next", msg: "اللي بعده"},
-    rew: {cmd: "combo", combo: "ctrl+shift+left", msg: "لورا", hold: true},
-    ff: {cmd: "combo", combo: "ctrl+shift+right", msg: "لقدام", hold: true}
+    rew: {cmd: "combo", combo: "ctrl+shift+left", msg: "لورا", hold: true,
+          start: 220, rate: 90, burst: 1},
+    ff: {cmd: "combo", combo: "ctrl+shift+right", msg: "لقدام", hold: true,
+         start: 220, rate: 90, burst: 1}
   };
 
   var mediaPlaying = false;
@@ -1935,11 +1937,12 @@ PHONE_UI = """<!DOCTYPE html>
         if(!d){ return; }
         var wait = null, rep = null;
 
-        function fire(quiet){
+        function fire(quiet, n){
           var p = {cmd: d.cmd};
           if(d.target){ p.target = d.target; }
           if(d.media){ p.media = d.media; }
           if(d.combo){ p.combo = d.combo; }
+          if(n && n > 1){ p.repeat = n; }
           post(p, d.msg, quiet);
         }
 
@@ -1948,9 +1951,16 @@ PHONE_UI = """<!DOCTYPE html>
           if(el.className.indexOf("pressed") < 0){ el.className += " pressed"; }
           fire(false);
           if(d.hold){
+            var t0 = Date.now();
             wait = window.setTimeout(function(){
-              rep = window.setInterval(function(){ fire(true); }, 170);
-            }, 430);
+              rep = window.setInterval(function(){
+                var held = Date.now() - t0;
+                var n = d.burst || 1;
+                if(held > 1600){ n = n * 3; }
+                else if(held > 700){ n = n * 2; }
+                fire(true, n);
+              }, d.rate || 170);
+            }, d.start || 430);
           }
         }
 
@@ -4481,6 +4491,38 @@ def clipboard_set(text):
 SCREEN_OFF = [False]
 
 
+ES_CONTINUOUS = 0x80000000
+ES_DISPLAY_REQUIRED = 0x00000002
+_wake_at = [0.0]
+
+
+def wake_display(force=False):
+    """يصحّي الشاشة زي أي ماوس حقيقي: تنبيه النظام + أمر تشغيل + حركة صغيرة."""
+    now = time.time()
+    if not force and (now - _wake_at[0]) < 1.2:
+        return
+    _wake_at[0] = now
+    if _user32 is None:
+        return
+    try:
+        _user32.SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED)
+        time.sleep(0.03)
+        _user32.SetThreadExecutionState(ES_CONTINUOUS)
+    except Exception:
+        pass
+    try:
+        monitor_power(-1)
+    except Exception:
+        pass
+    try:
+        pos = _POINT()
+        if _user32.GetCursorPos(ctypes.byref(pos)):
+            _user32.SetCursorPos(int(pos.x) + 1, int(pos.y))
+            _user32.SetCursorPos(int(pos.x), int(pos.y))
+    except Exception:
+        pass
+
+
 def monitor_power(state):
     """state 2 = طفي الشاشة، -1 = رجعها."""
     if _user32 is None:
@@ -4563,10 +4605,13 @@ def wol_send(mac, ip=None):
 
 def run_action(pc, data):
     cmd = str(data.get("cmd") or "").strip().lower()
-    if cmd != "screen" and SCREEN_OFF[0]:
-        SCREEN_OFF[0] = False
+    if cmd != "screen":
         try:
-            monitor_power(-1)
+            if SCREEN_OFF[0]:
+                SCREEN_OFF[0] = False
+                wake_display(True)
+            else:
+                wake_display()
         except Exception:
             pass
     if cmd == "move":
@@ -4595,7 +4640,11 @@ def run_action(pc, data):
         pc.tap(data.get("key"))
         return "تم"
     if cmd == "combo":
-        pc.combo(data.get("combo"))
+        reps = _int(data.get("repeat"), 1, 1, 20)
+        for i in range(reps):
+            if i:
+                time.sleep(0.02)
+            pc.combo(data.get("combo"))
         return "تم"
     if cmd == "type":
         text = data.get("text")
