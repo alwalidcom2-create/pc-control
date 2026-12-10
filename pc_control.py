@@ -627,6 +627,7 @@ PHONE_UI = """<!DOCTYPE html>
         </div>
         <button type="button" id="testBtn" style="flex:0 0 42px">جرب الاتصال</button>
         <a class="cabtn" href="/ca.html">تحميل الشهادة</a>
+        <button type="button" id="shareBtn" style="flex:0 0 42px">فون تاني</button>
         <div class="note">إعادة التشغيل والإيقاف محتاجين دوسة تانية للتأكيد.</div>
       </div>
     </section>
@@ -3171,6 +3172,28 @@ PHONE_UI = """<!DOCTYPE html>
     say("دوس تاني عشان تتأكد");
     armedT = window.setTimeout(armReset, 3500);
   });
+
+  /* فون تاني: بنبعتله اللينك بنفسه، مش بيكتب عنوان */
+  (function(){
+    var sb = document.getElementById("shareBtn");
+    if(!sb){ return; }
+    sb.addEventListener("click", function(){
+      var u = location.origin + "/?pin=" + encodeURIComponent(PIN);
+      if(navigator.share){
+        navigator.share({title: "جهاز التحكم", text: "افتح اللينك ده على الفون التاني", url: u})
+          .catch(function(){});
+        return;
+      }
+      try {
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(u);
+          say("اللينك اتنسخ. ابعته لأي فون");
+          return;
+        }
+      } catch(e){}
+      say(u);
+    });
+  })();
 
   document.getElementById("testBtn").addEventListener("click", function(){
     ping();
@@ -6653,6 +6676,82 @@ def make_server(port, app):
     raise SystemExit("مش لاقي بورت فاضي: %s" % last)
 
 
+class Beacon(threading.Thread):
+    """بينادي على الشبكة كل شوية عشان أي برنامج/فون يعرف عنوان الكمبيوتر لوحده.
+
+    مش بيبعت الرقم السري، العنوان والبورتس بس.
+    """
+
+    PORT = 8769
+
+    def __init__(self, app):
+        threading.Thread.__init__(self)
+        self.daemon = True
+        self.app = app
+
+    def run(self):
+        s = None
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        except Exception:
+            return
+        while True:
+            try:
+                info = {
+                    "app": "pc-control",
+                    "name": socket.gethostname(),
+                    "ip": self.app.ip,
+                    "port": self.app.port,
+                    "https": self.app.tls_port or 0,
+                    "pin_needed": True,
+                }
+                data = json.dumps(info, ensure_ascii=False).encode("utf-8")
+                s.sendto(data, ("255.255.255.255", self.PORT))
+                for ip in broadcast_targets():
+                    s.sendto(data, (ip, self.PORT))
+            except Exception:
+                pass
+            time.sleep(3)
+
+
+def local_ips():
+    """عناوين IPv4 بتاعة الجهاز (مش 127)."""
+    out = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None,
+                                       socket.AF_INET, socket.SOCK_STREAM):
+            ip = info[4][0]
+            if ip and ip not in out:
+                out.append(ip)
+    except Exception:
+        pass
+    try:
+        main = lan_ip()
+        if main and main not in out:
+            out.append(main)
+    except Exception:
+        pass
+    return out
+
+
+def broadcast_targets():
+    """عناوين البث لكل كارت شبكة، عشان البث المحدود مش دايمًا بيعدي."""
+    out = []
+    try:
+        for ip in local_ips():
+            if ip.startswith("127."):
+                continue
+            parts = ip.split(".")
+            if len(parts) == 4:
+                out.append(".".join(parts[:3] + ["255"]))
+    except Exception:
+        pass
+    return out
+
+
+
 def make_tls_server(port, app):
     if not (os.path.exists(CERT_FILE) and os.path.exists(KEY_FILE)):
         return None
@@ -7060,6 +7159,11 @@ def main(argv=None):
 
     server = make_server(args.port if tls is None else args.port + 1, app)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    try:
+        Beacon(app).start()
+    except Exception:
+        pass
 
     WSServer(app, args.port + 2, tls is not None).start()
     WSServer(app, args.port + 3, False).start()
