@@ -224,9 +224,20 @@ PHONE_UI = """<!DOCTYPE html>
   body.fs .kbar{flex:0 0 40px;width:auto;flex-direction:row;padding:0 1px;
     overflow:visible}
   .scwrap{flex:1;min-height:0;background:#000;border:1px solid #1a1a26;
-    border-radius:12px;overflow:hidden;position:relative}
-  #scimg{width:100%;height:100%;object-fit:contain;display:block}
+    border-radius:12px;overflow:hidden;position:relative;touch-action:none}
+  #scimg{width:100%;height:100%;object-fit:contain;display:block;
+    transform-origin:0 0;touch-action:none;-webkit-user-select:none;user-select:none}
   .sctop{display:flex;gap:6px;flex:0 0 34px;align-items:stretch}
+  .page[data-panel="screen"]{position:absolute;overflow:hidden}
+  .page[data-panel="screen"] .sctop{position:absolute;top:0;right:0;left:auto;
+    z-index:6;flex:0 0 auto;background:rgba(6,10,18,.62);border-radius:0 0 0 10px;
+    padding:3px 4px;gap:4px}
+  .page[data-panel="screen"] .sctop button{flex:0 0 auto;width:auto;
+    min-width:0;padding:5px 9px;font-size:12px}
+  .page[data-panel="screen"] .sctop .scfps{flex:0 0 auto;width:auto;
+    padding:0 6px;font-size:11px}
+  .page[data-panel="screen"] .scnote{display:none}
+  .page[data-panel="screen"] .scwrap{border-radius:10px}
   .sctop button{flex:1 1 0;font-size:12px}
   .scfps{flex:0 0 96px;display:flex;align-items:center;justify-content:center;
     font-size:11px;color:#7dd3fc;background:#0b1220;border:1px solid #1e3a5f;
@@ -506,12 +517,13 @@ PHONE_UI = """<!DOCTYPE html>
 
     <section class="page" data-panel="screen" hidden>
       <div class="sctop">
-        <button type="button" id="scLow" class="on">خفيف</button>
-        <button type="button" id="scMid">متوسط</button>
+        <button type="button" id="scLow">خفيف</button>
+        <button type="button" id="scMid" class="on">متوسط</button>
+        <button type="button" id="scHigh">سريع</button>
         <div class="scfps" id="scfps">-- fps</div>
       </div>
       <div class="scwrap"><img id="scimg" alt=""></div>
-      <div class="scnote">أقل fps وأصغر حجم = الفون بيسخن أقل. دوس على الصورة = كليك، واسحب = حرّك الماوس.</div>
+      <div class="scnote">دوس = كليك، اسحب = حرّك الماوس، إصبعين = تكبير وتصغير.</div>
     </section>
 
     <section class="page" data-panel="voice" hidden>
@@ -833,9 +845,14 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   /* ---------------- الشاشة ---------------- */
-  var scW = 480, scFps = 6, scCount = 0, scTick = 0, scUrl = null, scOn = false;
+  var scW = 1080, scFps = 15, scCount = 0, scTick = 0, scUrl = null, scOn = false;
   var scImg = document.getElementById("scimg");
   var scFpsEl = document.getElementById("scfps");
+  try {
+    var _sq = localStorage.getItem("pcctl_screenq");
+    if(_sq === "low"){ scW = 720; scFps = 8; }
+    else if(_sq === "high"){ scW = 1280; scFps = 24; }
+  } catch(e){}
 
   function onWsMessage(ev){
     if(typeof ev.data === "string"){ return; }
@@ -877,42 +894,173 @@ PHONE_UI = """<!DOCTYPE html>
     if(scFpsEl){ scFpsEl.textContent = "-- fps"; }
   }
 
+  /* تكبير بإصبعين + سحب + كليك */
+  var scZoom = 1, scTx = 0, scTy = 0, scPtrs = {}, scPinch = null;
+  var scTap = null, scMoved = false, scLastMove = 0;
+
+  function scApply(){
+    if(!scImg){ return; }
+    scImg.style.transform = "translate(" + scTx + "px," + scTy + "px) scale(" + scZoom + ")";
+  }
+
+  function scClampPan(){
+    var r = scImg.getBoundingClientRect();
+    var w = r.width / scZoom, h = r.height / scZoom;
+    var minX = w - w * scZoom, minY = h - h * scZoom;
+    if(scTx > 0){ scTx = 0; } else if(scTx < minX){ scTx = minX; }
+    if(scTy > 0){ scTy = 0; } else if(scTy < minY){ scTy = minY; }
+  }
+
+  /* نقطة اللمس -> إحداثيات الصورة 0..1 (بتشتغل مع التكبير) */
+  function scPoint(cx, cy){
+    var r = scImg.getBoundingClientRect();
+    var w = r.width / scZoom, h = r.height / scZoom;
+    var ox = (cx - r.left) / scZoom, oy = (cy - r.top) / scZoom;
+    var nw = scImg.naturalWidth || w, nh = scImg.naturalHeight || h;
+    if(!w || !h || !nw || !nh){ return null; }
+    var k = Math.min(w / nw, h / nh);
+    var dw = nw * k, dh = nh * k;
+    var offX = (w - dw) / 2, offY = (h - dh) / 2;
+    var x = (ox - offX) / dw, y = (oy - offY) / dh;
+    if(x < 0){ x = 0; } else if(x > 1){ x = 1; }
+    if(y < 0){ y = 0; } else if(y > 1){ y = 1; }
+    return {x: x, y: y};
+  }
+
+  function scClick(x, y){
+    if(!wsSendBin(2, x, y)){
+      post({cmd: "move", ax: x, ay: y}, "", true, function(){
+        post({cmd: "click", button: "left", count: 1}, "دوس", true);
+      });
+    }
+  }
+
+  function scMoveTo(x, y){
+    if(sw > 0 && sh > 0){ vx = x * sw; vy = y * sh; }
+    if(!wsSendBin(1, x, y)){ queueMove(); }
+  }
+
+  function scCount2(){
+    var n = 0;
+    for(var k in scPtrs){ if(scPtrs[k]){ n++; } }
+    return n;
+  }
+
+  function scPinchStart(){
+    var ids = [];
+    for(var k in scPtrs){ if(scPtrs[k]){ ids.push(k); } }
+    if(ids.length < 2){ return; }
+    var a = scPtrs[ids[0]], b = scPtrs[ids[1]];
+    var d = Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+    scPinch = {d: d || 1, z: scZoom, tx: scTx, ty: scTy,
+               mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2};
+  }
+
+  if(scImg){
+    var wrap = scImg.parentNode;
+
+    wrap.addEventListener("pointerdown", function(ev){
+      if(ev.pointerType === "mouse" && ev.button !== 0){ return; }
+      scPtrs[ev.pointerId] = {x: ev.clientX, y: ev.clientY};
+      try { wrap.setPointerCapture(ev.pointerId); } catch(e){}
+      if(scCount2() === 1){
+        scTap = {x: ev.clientX, y: ev.clientY, t: Date.now()};
+        scMoved = false;
+      } else {
+        scTap = null; scMoved = true;
+        scPinchStart();
+      }
+      ev.preventDefault();
+    }, {passive: false});
+
+    wrap.addEventListener("pointermove", function(ev){
+      var p = scPtrs[ev.pointerId];
+      if(!p){ return; }
+      var dx = ev.clientX - p.x, dy = ev.clientY - p.y;
+      p.x = ev.clientX; p.y = ev.clientY;
+      if(scCount2() >= 2){
+        var ids = [];
+        for(var k in scPtrs){ if(scPtrs[k]){ ids.push(k); } }
+        var a = scPtrs[ids[0]], b = scPtrs[ids[1]];
+        var d = Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        var midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+        if(!scPinch){ scPinchStart(); }
+        if(scPinch){
+          var z = scPinch.z * (d / scPinch.d);
+          if(z < 1){ z = 1; } else if(z > 6){ z = 6; }
+          /* النقطة اللي تحت صباعك تفضل ثابتة */
+          var r0 = scImg.getBoundingClientRect();
+          var cx = (scPinch.mx - r0.left - scPinch.tx) / scPinch.z;
+          var cy = (scPinch.my - r0.top - scPinch.ty) / scPinch.z;
+          scZoom = z;
+          scTx = midX - r0.left - cx * z;
+          scTy = midY - r0.top - cy * z;
+          scClampPan();
+          scApply();
+        }
+        ev.preventDefault();
+        return;
+      }
+      if(scZoom > 1.01){
+        scTx += dx; scTy += dy;
+        scClampPan(); scApply();
+        scMoved = true;
+        ev.preventDefault();
+        return;
+      }
+      if(scTap && (Math.abs(ev.clientX - scTap.x) > 8 ||
+                   Math.abs(ev.clientY - scTap.y) > 8)){ scMoved = true; }
+      if(scMoved){
+        var now = Date.now();
+        if(now - scLastMove > 45){
+          scLastMove = now;
+          var pt = scPoint(ev.clientX, ev.clientY);
+          if(pt){ scMoveTo(pt.x, pt.y); }
+        }
+      }
+      ev.preventDefault();
+    }, {passive: false});
+
+    function scUp(ev){
+      var was = scPtrs[ev.pointerId];
+      if(!was){ return; }
+      delete scPtrs[ev.pointerId];
+      if(scCount2() < 2){ scPinch = null; }
+      if(scCount2() === 0){
+        if(scTap && !scMoved && Date.now() - scTap.t < 450){
+          var pt = scPoint(scTap.x, scTap.y);
+          if(pt){ scClick(pt.x, pt.y); }
+        }
+        scTap = null;
+        scMoved = false;
+      }
+    }
+    wrap.addEventListener("pointerup", scUp);
+    wrap.addEventListener("pointercancel", scUp);
+  }
+
   (function(){
     var low = document.getElementById("scLow");
     var mid = document.getElementById("scMid");
-    if(low){ low.addEventListener("click", function(){
-      scW = 480; scFps = 6; low.className = "on"; mid.className = "";
-      screenStop(); screenStart();
-    }); }
-    if(mid){ mid.addEventListener("click", function(){
-      scW = 720; scFps = 10; mid.className = "on"; low.className = "";
-      screenStop(); screenStart();
-    }); }
-    if(scImg){
-      scImg.addEventListener("pointerdown", function(ev){
-        var ew = scImg.clientWidth, eh = scImg.clientHeight;
-        var nw = scImg.naturalWidth || ew, nh = scImg.naturalHeight || eh;
-        if(!ew || !eh || !nw || !nh){ return; }
-        var k = Math.min(ew / nw, eh / nh);
-        var dw = nw * k, dh = nh * k;
-        var offX = (ew - dw) / 2, offY = (eh - dh) / 2;
-        var ox = ev.offsetX, oy = ev.offsetY;
-        if(ox === undefined){
-          var r = scImg.getBoundingClientRect();
-          ox = ev.clientX - r.left;
-          oy = ev.clientY - r.top;
-        }
-        var x = (ox - offX) / dw;
-        var y = (oy - offY) / dh;
-        if(x < 0){ x = 0; } else if(x > 1){ x = 1; }
-        if(y < 0){ y = 0; } else if(y > 1){ y = 1; }
-        if(!wsSendBin(2, x, y)){
-          post({cmd: "move", ax: x, ay: y}, "", true, function(){
-            post({cmd: "click", button: "left", count: 1}, "دوس", true);
-          });
-        }
-      });
+    var high = document.getElementById("scHigh");
+    function pick(which){
+      if(which === "low"){ scW = 720; scFps = 8; }
+      else if(which === "high"){ scW = 1280; scFps = 24; }
+      else { scW = 1080; scFps = 15; }
+      if(low){ low.className = (which === "low") ? "on" : ""; }
+      if(mid){ mid.className = (which === "mid") ? "on" : ""; }
+      if(high){ high.className = (which === "high") ? "on" : ""; }
+      try { localStorage.setItem("pcctl_screenq", which); } catch(e){}
+      if(scOn){ screenStop(); screenStart(); }
+      say(which === "low" ? "خفيف" : (which === "high" ? "سريع" : "متوسط"));
     }
+    if(low){ low.addEventListener("click", function(){ pick("low"); }); }
+    if(mid){ mid.addEventListener("click", function(){ pick("mid"); }); }
+    if(high){ high.addEventListener("click", function(){ pick("high"); }); }
+    try {
+      var _q = localStorage.getItem("pcctl_screenq");
+      if(_q === "low" || _q === "high"){ pick(_q); }
+    } catch(e){}
   })();
 
   /* ---------------- 4) ماوس الهواء ----------------
@@ -4569,8 +4717,8 @@ class WSServer(threading.Thread):
                             fps = float(msg.get("fps") or 3)
                             if fps < 1:
                                 fps = 1
-                            if fps > 20:
-                                fps = 20
+                            if fps > 30:
+                                fps = 30
                             threading.Thread(target=self.stream,
                                              args=(ws, width, fps, stop),
                                              daemon=True).start()
@@ -4581,10 +4729,11 @@ class WSServer(threading.Thread):
 
     def stream(self, ws, width, fps, stop):
         gap = 1.0 / fps
+        qual = 52 if int(width) >= 1080 else 55
         while not stop.is_set():
             t0 = time.time()
             try:
-                jpg = jpeg_frame(width, 55)
+                jpg = jpeg_frame(width, qual)
                 png = jpg if jpg else capture_png(width)
             except ActionError as exc:
                 try:
