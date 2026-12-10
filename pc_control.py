@@ -2293,7 +2293,7 @@ def ar_norm(text):
 
 
 def _strip_al(x):
-    if x.startswith("\u0627\u0644") and len(x) > 4:
+    if x.startswith("\u0627\u0644") and len(x) >= 4:
         return x[2:]
     return x
 
@@ -2305,7 +2305,7 @@ DRIVE_WORDS = ("بارتيشن", "برتيشن", "درايف", "قرص", "سوا
 LETTERS = {"سي": "c", "دي": "d", "دال": "d", "اي": "e", "اف": "f",
            "جي": "g", "جيم": "g", "اتش": "h", "ايتش": "h", "بي": "b",
            "زد": "z", "واي": "y", "اكس": "x", "كيو": "q", "دبليو": "w",
-           "في": "v", "تي": "t", "ار": "r", "ام": "m", "ان": "n",
+           "تي": "t", "ار": "r", "ام": "m", "ان": "n",
            "او": "o", "كاف": "k", "لام": "l"}
 
 PROGRAM_ALIASES = {
@@ -2425,23 +2425,25 @@ def find_programs(name):
     return exact + starts
 
 
+SEARCH_VERBS = ("ابحث", "بحث", "دور", "دورلي", "لاقي", "search", "find")
+
+
 def _drive_from(words):
-    idx = None
     for i, x in enumerate(words):
         if x in DRIVE_WORDS or _strip_al(x) in DRIVE_WORDS:
-            idx = i
-            break
-    if idx is not None:
-        cands = words[idx + 1:]
-    elif len(words) <= 3 and words[0] in VERB_OPEN:
-        cands = words[1:]
-    else:
-        cands = []
-    for x in cands:
-        if len(x) == 1 and "a" <= x <= "z":
-            return x
-        if x in LETTERS:
-            return LETTERS[x]
+            for y in words[i + 1:]:
+                if len(y) == 1 and "a" <= y <= "z":
+                    return y
+                if y in LETTERS:
+                    return LETTERS[y]
+    if any(w in VERB_OPEN for w in words) or any(w in SEARCH_VERBS for w in words):
+        for x in words:
+            if len(x) == 1 and "a" <= x <= "z":
+                return x
+            if x in LETTERS:
+                return LETTERS[x]
+            if _strip_al(x) in LETTERS:
+                return LETTERS[_strip_al(x)]
     return None
 
 
@@ -2608,6 +2610,31 @@ def _named_item(words):
     return None
 
 
+ORDINALS = {
+    "الاول": 1, "اول": 1, "اولاني": 1, "واحد": 1, "واحده": 1,
+    "التاني": 2, "تاني": 2, "تانيه": 2, "اتنين": 2, "اثنين": 2,
+    "التالت": 3, "تالت": 3, "تالته": 3, "تلاته": 3, "ثلاثه": 3, "الثالث": 3,
+    "الثاني": 2, "ثاني": 2,
+    "الرابع": 4, "رابع": 4, "رابعه": 4, "اربعه": 4,
+    "الخامس": 5, "خامس": 5, "خمسه": 5,
+    "السادس": 6, "سادس": 6, "سته": 6,
+    "السابع": 7, "سابع": 7, "سبعه": 7,
+    "الثامن": 8, "تامن": 8, "ثامن": 8, "ثمانيه": 8, "تمانيه": 8,
+    "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8,
+}
+
+_CHOICES = {"list": [], "at": 0.0}
+
+
+def _selection(text):
+    w = strip_filler(ar_norm(text).split())
+    w = [x for x in w if x not in VERB_OPEN and
+         x not in ("رقم", "اختار", "هات", "افتحلي", "رقمه")]
+    if len(w) != 1:
+        return None
+    return ORDINALS.get(w[0])
+
+
 FILLER = ("يا", "من", "فضلك", "لو", "سمحت", "ممكن", "ياريت", "برجاء",
           "بقى", "كمان", "بليز", "please", "عايز", "عايزه", "عايزة",
           "محتاج", "لي", "ليا", "هو", "هي")
@@ -2645,24 +2672,29 @@ def parse_command(text):
     if sub("كتم", "اسكت", "اقفل الصوت", "mute"):
         return {"kind": "cmd", "heard": raw, "label": "بكتم الصوت",
                 "data": {"cmd": "mute_set", "muted": True}}
+    if n in ("وقف", "كمل", "شغل", "شغل شويه", "وقف شويه", "بلاي", "play", "pause"):
+        return {"kind": "cmd", "heard": raw, "label": "تشغيل / إيقاف الميديا",
+                "data": {"cmd": "media", "media": "play_pause"}}
     if sub("وقف الموسيقي", "وقف الاغنيه", "وقف الفيديو", "شغل الموسيقي",
            "شغل الاغنيه", "شغل الفيديو", "كمل", "play", "pause", "بلاي"):
         return {"kind": "cmd", "heard": raw, "label": "تشغيل / إيقاف الميديا",
                 "data": {"cmd": "media", "media": "play_pause"}}
-    if sub("اللي بعده", "التالي", "بعد كده", "next track", "next"):
+    if sub("اللي بعده", "اللي بعدها", "بعدها", "التالي", "بعد كده", "الحلقه الجايه",
+           "الحلقه الجاية", "الجاية", "الجايه", "next track", "next"):
         return {"kind": "cmd", "heard": raw, "label": "اللي بعده",
                 "data": {"cmd": "media", "media": "next"}}
-    if sub("اللي قبله", "السابق", "قبله", "previous", "prev"):
+    if sub("اللي قبله", "اللي قبلها", "قبلها", "السابق", "اللي فاتت", "فاتت",
+           "previous", "prev"):
         return {"kind": "cmd", "heard": raw, "label": "اللي قبله",
                 "data": {"cmd": "media", "media": "prev"}}
     if sub("علي الصوت", "علي صوت", "ارفع الصوت", "زود الصوت", "الصوت اعلي",
            "اعلي الصوت", "volume up"):
         return {"kind": "cmd", "heard": raw, "label": "الصوت أعلى",
-                "data": {"cmd": "volume_step", "delta": 5}}
+                "data": {"cmd": "volume_step", "delta": 8}}
     if sub("وطي", "نزل الصوت", "قلل الصوت", "اخفض", "اوطي", "الصوت اوطا",
            "volume down"):
         return {"kind": "cmd", "heard": raw, "label": "الصوت أوطى",
-                "data": {"cmd": "volume_step", "delta": -5}}
+                "data": {"cmd": "volume_step", "delta": -8}}
     if sub("مشغل الميديا", "مشغل الفيديو", "الميديا بلاير", "media player",
            "مشغل الموسيقي"):
         return {"kind": "cmd", "heard": raw, "label": "بفتح مشغل الميديا",
@@ -2678,14 +2710,16 @@ def parse_command(text):
         return {"kind": "cmd", "heard": raw, "label": "بفتح ماي كمبيوتر",
                 "data": {"cmd": "open", "target": "shell:MyComputerFolder"}}
 
+    name = _folder_name(w)
+    if name:
+        drv = _drive_from(w)
+        return {"kind": "folder", "heard": raw, "name": name,
+                "where": ("drive", drv) if drv else None,
+                "label": "بدور على فولدر: " + name}
     drive = _drive_from(w)
     if drive:
         return {"kind": "drive", "heard": raw, "drive": drive,
                 "label": "بفتح بارتيشن " + drive.upper()}
-    name = _folder_name(w)
-    if name:
-        return {"kind": "folder", "heard": raw, "name": name,
-                "label": "بدور على فولدر: " + name}
     name = _named_item(w)
     if name:
         return {"kind": "item", "heard": raw, "name": name, "where": None,
@@ -2702,6 +2736,17 @@ def parse_command(text):
 
 
 def run_say(pc, text):
+    sel = _selection(text)
+    if sel and _CHOICES["list"] and (time.time() - _CHOICES["at"]) < 900:
+        if 1 <= sel <= len(_CHOICES["list"]):
+            path = _CHOICES["list"][sel - 1]
+            _CHOICES["list"] = []
+            pc.open(path)
+            return {"ok": True, "heard": text, "label": "بفتح: " + path,
+                    "say": "بيفتح"}
+        return {"ok": False, "heard": text,
+                "error": "مفيش رقم %d في القايمة. القايمة فيها %d."
+                         % (sel, len(_CHOICES["list"]))}
     p = parse_command(text)
     kind = p.get("kind")
     heard = p.get("heard", text)
@@ -2747,6 +2792,7 @@ def run_say(pc, text):
             if ar_norm(base) == tn or ar_norm(os.path.splitext(base)[0]) == tn:
                 exacts.append(h)
         if len(exacts) == 1:
+            _CHOICES["list"] = []
             pc.open(exacts[0])
             return {"ok": True, "heard": heard, "label": "بفتح: " + exacts[0],
                     "say": "بيفتح"}
@@ -2754,12 +2800,14 @@ def run_say(pc, text):
             pc.open(hits[0])
             return {"ok": True, "heard": heard, "label": "بفتح: " + hits[0],
                     "say": "بيفتح"}
+        _CHOICES["list"] = list(hits)
+        _CHOICES["at"] = time.time()
         choices = []
-        for h in hits:
+        for i, h in enumerate(hits):
             nm = os.path.basename(h.rstrip("\\")) or h
-            choices.append({"label": nm + "\n" + h, "path": h})
+            choices.append({"label": "%d) %s\n%s" % (i + 1, nm, h), "path": h})
         return {"ok": True, "heard": heard,
-                "label": "لقيت %d حاجة بالاسم ده - اختار واحد" % len(hits),
+                "label": "لقيت %d - قول رقم أو دوس عليه" % len(hits),
                 "choices": choices}
     if kind == "program":
         name = p["name"]
