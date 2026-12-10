@@ -449,6 +449,11 @@ PHONE_UI = """<!DOCTYPE html>
         <button type="button" id="airZero">تصفير</button>
       </div>
 
+      <div class="airrow">
+        <button type="button" id="airInvY" style="white-space:nowrap;font-size:12px;flex:1">↕ فوق/تحت</button>
+        <button type="button" id="airInvX" style="white-space:nowrap;font-size:12px;flex:1">↔ يمين/شمال</button>
+      </div>
+
       <div class="openrow">
         <input id="openIn" placeholder="اسم برنامج أو لينك" enterkeyhint="go">
         <button type="button" id="openBtn">افتح</button>
@@ -920,6 +925,19 @@ PHONE_UI = """<!DOCTYPE html>
      beta  بيزيد لما الناحية البعيدة تترفع  -> vy يقل (فوق)
      gamma بيقل  لما الناحية اليمين تترفع   -> vx يزيد (يمين) */
   var airOn = false, airLast = null, airSensEl = document.getElementById("airSens");
+  /* زي الماوس الحقيقي: تدفع الفون لقدام -> المؤشر فوق، ترفع ناحية اليمين -> يمين.
+     airInv بيعكس محور لوحده لو حس إنه مقلوب. */
+  var airInv = {x: false, y: false};
+  try {
+    var _ai = localStorage.getItem("pcctl_airinv");
+    if(_ai === "x"){ airInv.x = true; }
+    else if(_ai === "y"){ airInv.y = true; }
+    else if(_ai === "xy"){ airInv.x = true; airInv.y = true; }
+  } catch(e){}
+  function airSaveInv(){
+    try { localStorage.setItem("pcctl_airinv",
+      (airInv.x ? "x" : "") + (airInv.y ? "y" : "")); } catch(e){}
+  }
 
   function airSens(){ return airSensEl ? (parseInt(airSensEl.value, 10) || 4) * 0.9 : 4; }
 
@@ -939,8 +957,9 @@ PHONE_UI = """<!DOCTYPE html>
     if(Math.abs(db) > 20 || Math.abs(dg) > 20){ return; }
     if(Math.abs(db) < 0.15 && Math.abs(dg) < 0.15){ return; }
     var k = airSens();
-    vx -= dg * k * 6;
-    vy -= db * k * 6;
+    var sx = airInv.x ? -1 : 1, sy = airInv.y ? -1 : 1;
+    vx += sx * dg * k * 6;
+    vy += sy * db * k * 6;
     if(sw > 0 && sh > 0){
       if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
       if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
@@ -977,6 +996,21 @@ PHONE_UI = """<!DOCTYPE html>
       airZero();
       say("اتصفّر");
     }); }
+    var iy = document.getElementById("airInvY");
+    var ix = document.getElementById("airInvX");
+    function paintInv(){
+      if(iy){ iy.className = airInv.y ? "on" : ""; }
+      if(ix){ ix.className = airInv.x ? "on" : ""; }
+    }
+    if(iy){ iy.addEventListener("click", function(){
+      airInv.y = !airInv.y; airSaveInv(); paintInv(); airZero();
+      say(airInv.y ? "فوق وتحت اتعكس" : "فوق وتحت رجع طبيعي");
+    }); }
+    if(ix){ ix.addEventListener("click", function(){
+      airInv.x = !airInv.x; airSaveInv(); paintInv(); airZero();
+      say(airInv.x ? "يمين وشمال اتعكس" : "يمين وشمال رجع طبيعي");
+    }); }
+    paintInv();
   })();
 
   /* سقف صارم: 60 طلب في الثانية بالكتير من الصفحة كلها */
