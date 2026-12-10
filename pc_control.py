@@ -866,6 +866,26 @@ PHONE_UI = """<!DOCTYPE html>
   var lastX = 0, lastY = 0, accX = 0, accY = 0, lastFlush = 0;
   var padFromX = 0, padFromY = 0, padMoved = false;
 
+  var padHoldTimer = null, padDragging = false, padLong = false;
+
+  function padDragStart(){
+    if(padDragging){ return; }
+    padDragging = true;
+    var ax = vPos && sw > 0 ? vx / sw : 0.5;
+    var ay = vPos && sh > 0 ? vy / sh : 0.5;
+    if(wsSendBin(4, ax, ay)){ return; }
+    post({cmd: "drag_start", ax: ax, ay: ay}, "", true);
+  }
+
+  function padDragEnd(){
+    if(!padDragging){ return; }
+    padDragging = false;
+    var ax = vPos && sw > 0 ? vx / sw : 0.5;
+    var ay = vPos && sh > 0 ? vy / sh : 0.5;
+    if(wsSendBin(5, ax, ay)){ return; }
+    post({cmd: "drag_end", ax: ax, ay: ay}, "", true);
+  }
+
   function padStart(ev){
     if(ev.cancelable){ ev.preventDefault(); }
     var r = padEl.getBoundingClientRect();
@@ -879,6 +899,20 @@ PHONE_UI = """<!DOCTYPE html>
     padActive = true; accX = 0; accY = 0; lastFlush = 0;
     ballEl.className = "drag";
     if(navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
+    padLong = false;
+    if(padHoldTimer){ window.clearTimeout(padHoldTimer); }
+    padHoldTimer = window.setTimeout(function(){
+      padHoldTimer = null;
+      if(!padActive || padMoved){ return; }
+      padLong = true;
+      if(navigator.vibrate){ try{ navigator.vibrate(25); }catch(e){} }
+      try {
+        if(localStorage.getItem("pcctl_ghint") !== "1"){
+          localStorage.setItem("pcctl_ghint", "1");
+          say("ضغطة طويلة = كليك يمين، واسحب بعديها = سحب");
+        }
+      } catch(e){}
+    }, 600);
   }
 
   function padMove(ev){
@@ -886,6 +920,14 @@ PHONE_UI = """<!DOCTYPE html>
     if(ev.cancelable){ ev.preventDefault(); }
     var p = pointOf(ev);
     if(Math.abs(p.x - padFromX) > TAP_SLOP || Math.abs(p.y - padFromY) > TAP_SLOP){
+      if(!padMoved){
+        if(padLong){ padDragStart(); }
+        else if(padHoldTimer){
+          /* اتحرك قبل الضغطة الطويلة: حركة عادية مش سحب */
+          window.clearTimeout(padHoldTimer);
+          padHoldTimer = null;
+        }
+      }
       padMoved = true;
     }
     accX += (p.x - lastX) * GAIN * padBoost;
@@ -1176,6 +1218,19 @@ PHONE_UI = """<!DOCTYPE html>
     return {x: x, y: y};
   }
 
+  /* ضغط زرار الماوس من غير حركة: بيتقفل بـ scUp */
+  function scDown(x, y){
+    if(!wsSendBin(4, x, y)){
+      post({cmd: "drag_start", ax: x, ay: y}, "", true);
+    }
+  }
+
+  function scUp(x, y){
+    if(!wsSendBin(5, x, y)){
+      post({cmd: "drag_end", ax: x, ay: y}, "", true);
+    }
+  }
+
   function scClick(x, y){
     if(!wsSendBin(2, x, y)){
       post({cmd: "move", ax: x, ay: y}, "", true, function(){
@@ -1234,21 +1289,64 @@ PHONE_UI = """<!DOCTYPE html>
   if(scImg){
     var wrap = scImg.parentNode;
 
-    var scTwo = null;
+    var scTwo = null, scDrag = false, scLong = false, scStartPt = null;
+    var scHoldTimer = null, scHinted = false;
+
+    function scCancelHold(){
+      if(scHoldTimer){ window.clearTimeout(scHoldTimer); scHoldTimer = null; }
+    }
+
+    function scHint(){
+      if(scHinted){ return; }
+      scHinted = true;
+      try {
+        if(localStorage.getItem("pcctl_ghint") === "1"){ return; }
+        localStorage.setItem("pcctl_ghint", "1");
+      } catch(e){}
+      say("ضغطة طويلة = كليك يمين، واسحب بعديها = سحب");
+    }
+
+    function scArm(){
+      scLong = true;
+      if(navigator.vibrate){ try{ navigator.vibrate(25); }catch(e){} }
+      scHint();
+    }
+
+    function scDragStart(){
+      if(scDrag || !scStartPt){ return; }
+      scDrag = true;
+      scDown(scStartPt.x, scStartPt.y);
+    }
+
+    function scDragStop(){
+      if(!scDrag){ return; }
+      scDrag = false;
+      var p = scLast ? scPoint(scLast.x, scLast.y) : null;
+      if(p){ scUp(p.x, p.y); }
+    }
 
     function tStart(ev){
       if(ev.touches && ev.touches.length >= 2){
+        scCancelHold();
+        if(scDrag){ scDragStop(); }
+        scLong = false;
         scTwo = {x1: ev.touches[0].clientX, y1: ev.touches[0].clientY,
                  x2: ev.touches[1].clientX, y2: ev.touches[1].clientY,
                  t: Date.now(), moved: false};
         scPinchStart(ev);
-      }
-      else if(ev.touches && ev.touches.length === 1){
+      } else if(ev.touches && ev.touches.length === 1){
         var t = ev.touches[0];
         scTap = {x: t.clientX, y: t.clientY, t: Date.now()};
         scLast = {x: t.clientX, y: t.clientY};
         scMoved = false;
+        scLong = false;
         scPinch = null;
+        scStartPt = scPoint(t.clientX, t.clientY);
+        scCancelHold();
+        scHoldTimer = window.setTimeout(function(){
+          scHoldTimer = null;
+          if(!scMoved){ scArm(); }
+        }, 600);
       }
       if(ev.cancelable){ ev.preventDefault(); }
     }
@@ -1272,24 +1370,27 @@ PHONE_UI = """<!DOCTYPE html>
       }
       if(!ev.touches || ev.touches.length !== 1){ return; }
       var t = ev.touches[0];
-      if(scZoom > 1.01){
-        if(scLast){
-          var dd = scDelta(t.clientX - scLast.x, t.clientY - scLast.y);
-          scTx += dd.x;
-          scTy += dd.y;
-          scLast = {x: t.clientX, y: t.clientY};
-          scClampPan(); scApply();
-        }
+      if(!scMoved && scTap &&
+         (Math.abs(t.clientX - scTap.x) > 6 ||
+          Math.abs(t.clientY - scTap.y) > 6)){
         scMoved = true;
+        if(scLong){ scDragStart(); } else { scCancelHold(); }
+      }
+      if(scDrag){
+        var nowT = Date.now();
+        if(nowT - scLastMove > 35){
+          scLastMove = nowT;
+          var ptT = scPoint(t.clientX, t.clientY);
+          if(ptT){ scMoveTo(ptT.x, ptT.y); }
+        }
+        scLast = {x: t.clientX, y: t.clientY};
         if(ev.cancelable){ ev.preventDefault(); }
         return;
       }
-      if(scTap && (Math.abs(t.clientX - scTap.x) > 8 ||
-                   Math.abs(t.clientY - scTap.y) > 8)){ scMoved = true; }
       if(scMoved){
-        var now = Date.now();
-        if(now - scLastMove > 45){
-          scLastMove = now;
+        var now2 = Date.now();
+        if(now2 - scLastMove > 45){
+          scLastMove = now2;
           var pt = scPoint(t.clientX, t.clientY);
           if(pt){ scMoveTo(pt.x, pt.y); }
         }
@@ -1302,6 +1403,12 @@ PHONE_UI = """<!DOCTYPE html>
       var left = ev.touches ? ev.touches.length : 0;
       if(left < 2){ scPinch = null; }
       if(left === 0){
+        scCancelHold();
+        if(scDrag){
+          scDragStop();
+          scTap = null; scLast = null; scMoved = false; scLong = false;
+          return;
+        }
         if(scTwo){
           var two = scTwo;
           scTwo = null;
@@ -1309,11 +1416,14 @@ PHONE_UI = """<!DOCTYPE html>
             var mp = scPoint((two.x1 + two.x2) / 2, (two.y1 + two.y2) / 2);
             if(mp){ scRight(mp.x, mp.y); }
           }
-        } else if(scTap && !scMoved && Date.now() - scTap.t < 450){
+        } else if(scLong && !scMoved && scTap){
+          var ptL = scPoint(scTap.x, scTap.y);
+          if(ptL){ scRight(ptL.x, ptL.y); }
+        } else if(scTap && !scMoved && Date.now() - scTap.t < 600){
           var pt = scPoint(scTap.x, scTap.y);
           if(pt){ scClick(pt.x, pt.y); }
         }
-        scTap = null; scLast = null; scMoved = false;
+        scTap = null; scLast = null; scMoved = false; scLong = false;
       }
     }
 
@@ -1627,14 +1737,29 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   function padEnd(){
-    if(!padActive){ return; }
+    if(padHoldTimer){ window.clearTimeout(padHoldTimer); padHoldTimer = null; }
+    if(!padActive){
+      if(padDragging){ padDragEnd(); }
+      padLong = false;
+      return;
+    }
     padActive = false;
     flushPad();
     ballEl.className = "";
     ballEl.style.transform = "";
-    if(!padMoved){
-      post({cmd:"click", button:"left", count:1}, "دوس");
+    if(padDragging){
+      padDragEnd();
+      padLong = false;
+      return;
     }
+    if(!padMoved){
+      if(padLong){
+        post({cmd:"click", button:"right", count:1}, "كليك يمين");
+      } else {
+        post({cmd:"click", button:"left", count:1}, "دوس");
+      }
+    }
+    padLong = false;
   }
 
 
@@ -1648,6 +1773,9 @@ PHONE_UI = """<!DOCTYPE html>
                 x2: ev.touches[1].clientX, y2: ev.touches[1].clientY,
                 t: Date.now(), moved: false};
       padActive = false;
+      if(padHoldTimer){ window.clearTimeout(padHoldTimer); padHoldTimer = null; }
+      if(padDragging){ padDragEnd(); }
+      padLong = false;
       ballEl.className = "";
       ballEl.style.transform = "";
       return;
@@ -3195,6 +3323,8 @@ def _brief(data):
         if cmd == "sensor":
             return "sensor b=%s g=%s" % (data.get("b"), data.get("g"))
         keys = {"click": ("button", "count"), "combo": ("combo", "repeat"),
+                "mouse_down": ("button",), "mouse_up": ("button",),
+                "drag_start": ("ax", "ay"), "drag_end": ("ax", "ay"),
                 "key": ("key",), "scroll": ("amount", "horizontal"),
                 "type": ("text",), "open": ("target",), "media_toggle": (),
                 "volume": ("level", "delta", "mute")}.get(cmd)
@@ -4153,6 +4283,20 @@ class WindowsPC(object):
             if i:
                 time.sleep(0.06)
             _send([_mouse_in(flags=down), _mouse_in(flags=up)])
+
+    def button_down(self, button="left"):
+        table = {"left": MOUSEEVENTF_LEFTDOWN, "right": MOUSEEVENTF_RIGHTDOWN,
+                 "middle": MOUSEEVENTF_MIDDLEDOWN}
+        if button not in table:
+            raise ActionError("زر ماوس مش معروف")
+        _send([_mouse_in(flags=table[button])])
+
+    def button_up(self, button="left"):
+        table = {"left": MOUSEEVENTF_LEFTUP, "right": MOUSEEVENTF_RIGHTUP,
+                 "middle": MOUSEEVENTF_MIDDLEUP}
+        if button not in table:
+            raise ActionError("زر ماوس مش معروف")
+        _send([_mouse_in(flags=table[button])])
 
     def scroll(self, amount, horizontal=False):
         step = 120 * max(-10, min(10, int(amount)))
@@ -5303,6 +5447,24 @@ def _run_action(pc, data):
         count = _int(data.get("count"), 1, 1, 3)
         pc.click(button, count)
         return "تم الضغط"
+    if cmd in ("drag_start", "drag_end"):
+        try:
+            ax = float(data.get("ax"))
+            ay = float(data.get("ay"))
+        except (TypeError, ValueError):
+            raise ActionError("إحداثيات مش مفهومة")
+        pc.move_abs(ax, ay)
+        if cmd == "drag_start":
+            pc.button_down("left")
+            return "ماسك"
+        pc.button_up("left")
+        return "سايب"
+    if cmd == "mouse_down":
+        pc.button_down(str(data.get("button") or "left").lower())
+        return "ماسك"
+    if cmd == "mouse_up":
+        pc.button_up(str(data.get("button") or "left").lower())
+        return "سايب"
     if cmd == "scroll":
         amount = _int(data.get("amount"), 1, -10, 10)
         pc.scroll(amount, bool(data.get("horizontal")))
@@ -5556,6 +5718,13 @@ class WSServer(threading.Thread):
             DIAG.add("ERR", "ws %r" % (exc,))
         finally:
             DIAG.add("WS", "closed")
+            if getattr(self, "held", False):
+                # لو الفون اتقطع وهو ماسك، بنسيب الزرار عشان ما يعلقش
+                self.held = False
+                try:
+                    self.app.pc.button_up("left")
+                except Exception:
+                    pass
             if ws is not None:
                 ws.close()
             else:
@@ -5588,6 +5757,12 @@ class WSServer(threading.Thread):
                                 self.app.pc.click("left", 1)
                             elif kind == 0x03:
                                 self.app.pc.click("right", 1)
+                            elif kind == 0x04:
+                                self.app.pc.button_down("left")
+                                self.held = True
+                            elif kind == 0x05:
+                                self.app.pc.button_up("left")
+                                self.held = False
                     except Exception:
                         pass
                     self.app.note_request()
