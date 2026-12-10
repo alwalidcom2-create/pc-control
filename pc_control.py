@@ -544,7 +544,6 @@ PHONE_UI = """<!DOCTYPE html>
         <div class="prow">
           <button type="button" data-power="restart"><span class="ico">⟳</span><span class="lbl">إعادة تشغيل</span></button>
           <button type="button" data-power="shutdown" class="danger"><span class="ico">⏻</span><span class="lbl">إيقاف</span></button>
-          <button type="button" data-power="sleep"><span class="ico">☾</span><span class="lbl">سكون</span></button>
         </div>
         <button type="button" id="testBtn" style="flex:0 0 42px">جرب الاتصال</button>
         <div class="note">إعادة التشغيل والإيقاف محتاجين دوسة تانية للتأكيد.</div>
@@ -911,22 +910,37 @@ PHONE_UI = """<!DOCTYPE html>
     }
   })();
 
-  /* ---------------- 4) ماوس الهواء ---------------- */
+  /* ---------------- 4) ماوس الهواء ----------------
+     الفون نايم على الطرابيزة والشاشة لفوق:
+       ترفع الناحية البعيدة (فوق)  -> المؤشر يطلع
+       تنزلها                     -> المؤشر ينزل
+       ترفع الناحية اليمين        -> المؤشر يمين
+       ترفع الناحية الشمال        -> المؤشر شمال
+     مفيش عكس في أي اتجاه.
+     beta  بيزيد لما الناحية البعيدة تترفع  -> vy يقل (فوق)
+     gamma بيقل  لما الناحية اليمين تترفع   -> vx يزيد (يمين) */
   var airOn = false, airLast = null, airSensEl = document.getElementById("airSens");
 
   function airSens(){ return airSensEl ? (parseInt(airSensEl.value, 10) || 4) * 0.9 : 4; }
 
+  function airZero(){ airLast = null; }
+
   function airHandler(ev){
     if(!airOn){ return; }
     if(ev.gamma === null || ev.beta === null){ return; }
-    if(!airLast){ airLast = {g: ev.gamma, b: ev.beta}; return; }
-    var dg = ev.gamma - airLast.g;
-    var db = ev.beta - airLast.b;
-    airLast = {g: ev.gamma, b: ev.beta};
-    if(Math.abs(dg) < 0.25 && Math.abs(db) < 0.25){ return; }
+    var b = ev.beta, g = ev.gamma;
+    /* قريب من الوضع الرأسي الأرقام بتتلخبط، بنسيبها ونبدأ من جديد */
+    if(Math.abs(b) > 80){ airLast = null; return; }
+    if(!airLast){ airLast = {g: g, b: b}; return; }
+    var db = b - airLast.b;
+    var dg = g - airLast.g;
+    airLast = {g: g, b: b};
+    /* نقلة كبيرة = لف الفون بسرعة، مش تحكم */
+    if(Math.abs(db) > 20 || Math.abs(dg) > 20){ return; }
+    if(Math.abs(db) < 0.15 && Math.abs(dg) < 0.15){ return; }
     var k = airSens();
-    vx += dg * k * 6;
-    vy += db * k * 6;
+    vx -= dg * k * 6;
+    vy -= db * k * 6;
     if(sw > 0 && sh > 0){
       if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
       if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
@@ -943,7 +957,7 @@ PHONE_UI = """<!DOCTYPE html>
     airOn = true;
     airLast = null;
     window.addEventListener("deviceorientation", airHandler);
-    say("ماوس الهواء شغال. حرّك الفون.");
+    say("ماوس الهواء شغال. ارفع الناحية اللي عايز المؤشر يروح ناحيتها.");
   }
 
   function airStop(){
@@ -960,7 +974,7 @@ PHONE_UI = """<!DOCTYPE html>
       else { airStart(); b.className = "on"; }
     }); }
     if(z){ z.addEventListener("click", function(){
-      airLast = null;
+      airZero();
       say("اتصفّر");
     }); }
   })();
@@ -4981,8 +4995,11 @@ def run_window(app, pc):
         return idle_forever()
     root.title("%s - الكمبيوتر" % APP_TITLE)
     root.configure(bg="#0b0b0d")
-    root.geometry("900x860")
-    root.minsize(720, 620)
+    _sw, _sh = root.winfo_screenwidth(), root.winfo_screenheight()
+    _w = min(900, max(520, _sw - 80))
+    _h = min(900, max(500, _sh - 120))
+    root.geometry("%dx%d" % (_w, _h))
+    root.minsize(min(680, _w), min(500, _h))
 
     big = tkfont.Font(family="Segoe UI", size=30, weight="bold")
     mid = tkfont.Font(family="Segoe UI", size=17)
@@ -5012,6 +5029,10 @@ def run_window(app, pc):
     link_box = tk.Frame(root, bg="#061018", highlightthickness=2,
                         highlightbackground="#22c55e", bd=0)
     link_box.pack(fill="x", padx=26, pady=4)
+
+    # الأزرار تحت اللينك على طول، مش تحت خالص
+    buttons = tk.Frame(root, bg=BG)
+    buttons.pack(pady=(10, 0))
     tk.Label(link_box, text="افتح ده", font=neon_small, bg="#061018",
              fg="#22c55e").pack(anchor="e", padx=10, pady=(6, 0))
     main_url = app.url_with_pin if app.tls_port else app.url_plain_pin
@@ -5043,23 +5064,6 @@ def run_window(app, pc):
 
     opt = tk.Frame(root, bg="#0b0b0d")
     opt.pack(pady=(10, 0))
-
-    def screen_off_click():
-        try:
-            monitor_power(2)
-            SCREEN_OFF[0] = True
-        except ActionError as exc:
-            try:
-                import tkinter.messagebox as mb
-                mb.showwarning("الشاشة", str(exc))
-            except Exception:
-                pass
-
-    tk.Button(opt, text="طفي الشاشة (الكمبيوتر يفضل شغال)",
-              font=("Segoe UI", 10, "bold"), bg="#3a2a05", fg="#ffe6b0",
-              activebackground="#5a4108", activeforeground="#fff",
-              relief="flat", bd=0, padx=12, pady=6,
-              command=screen_off_click).pack(side="right", padx=4)
 
     auto_var = tk.StringVar(
         value=("يشتغل مع الويندوز: شغال" if autostart_state()
@@ -5160,8 +5164,6 @@ def run_window(app, pc):
         except Exception:
             pass
 
-    buttons = tk.Frame(root, bg=BG)
-    buttons.pack(pady=12)
     def neon_btn(parent, text, cmd):
         return tk.Button(parent, text=text, font=mid, command=cmd,
                          bg="#0e2a44", fg="#eaf9ff",
