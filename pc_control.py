@@ -79,7 +79,7 @@ PHONE_UI = """<!DOCTYPE html>
   .danger{background:#7f1d1d;border-color:#991b1b}
   .on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
 
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
     background:var(--card);border:1px solid var(--line);border-radius:13px;
     padding:4px;flex:0 0 auto;height:40px}
   .tab{min-height:0;height:100%;font-size:13px;font-weight:700;
@@ -152,21 +152,22 @@ PHONE_UI = """<!DOCTYPE html>
   .quick button{font-size:11px;color:#c8c8d4;background:#12121a}
 
   /* ---------- keyboard page ---------- */
-  .kbdbar{flex:0 0 32px;display:flex;gap:6px}
+  .kbdbar{flex:0 0 34px;display:flex;gap:6px}
   .lang{flex:0 0 62px;font-size:12px}
   .lang.on{background:var(--accent);border-color:var(--accent2);color:#fff;
     box-shadow:none}
   .kbdhint{flex:1;display:flex;align-items:center;justify-content:center;
     font-size:11px;color:var(--muted)}
-  .kbd{flex:1;min-height:0;display:flex;flex-direction:column;gap:3px;direction:ltr;
-    background:#08080d;border:1px solid #1a1a26;border-radius:14px;padding:4px}
-  .krow{flex:1;min-height:0;display:flex;gap:3px}
+  .kbd{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;direction:ltr;
+    background:#08080d;border:1px solid #1a1a26;border-radius:14px;padding:5px}
+  .krow{flex:1;min-height:0;display:flex;gap:5px}
   .key{flex:1;min-width:0;height:100%;display:flex;align-items:center;
     justify-content:center;background:linear-gradient(180deg,#1b1b26,#101018);
-    border:1px solid #2a2a38;border-radius:7px;color:#e8e8f0;
-    font-size:13px;font-weight:600;line-height:1;white-space:nowrap;
-    overflow:hidden;padding:0 1px}
-  .key.sp{font-size:9px;color:#a9a9bc;letter-spacing:-.3px}
+    border:1px solid #2a2a38;border-radius:9px;color:#e8e8f0;
+    font-size:21px;font-weight:600;line-height:1;white-space:nowrap;
+    overflow:hidden;padding:0 2px}
+  .key.sp{font-size:12px;color:#b9b9cc;letter-spacing:-.2px}
+  .key.wide{font-size:14px}
   .key.pressed{background:linear-gradient(180deg,#123a5e,#0b2340);
     border-color:var(--neon);
     color:#e2f6ff;box-shadow:0 0 0 1px var(--neon),0 0 14px rgba(56,189,248,.85),
@@ -180,6 +181,36 @@ PHONE_UI = """<!DOCTYPE html>
     opacity:0;pointer-events:none;transition:opacity .1s,transform .1s;
     box-shadow:0 0 26px rgba(56,189,248,.5);z-index:9}
   .bubble.show{opacity:1;transform:translate(-50%,0)}
+
+  .kbdrot{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;
+    flex-direction:column;gap:5px;min-height:0}
+  body.rot #app{position:fixed;top:0;left:100%;width:100vh;height:100vw;
+    transform-origin:0 0;transform:rotate(90deg);padding:6px}
+  body.rot.flip #app{top:100%;left:0;transform:rotate(-90deg)}
+  body.rot .bar{display:none}
+  body.kbpage .bar,body.kbpage .tabs{display:none}
+  body.kbpage .stage{flex:1}
+
+  /* ---------- voice page ---------- */
+  .vwrap{flex:1;min-height:0;display:flex;flex-direction:column;
+    align-items:center;gap:8px}
+  .micbtn{flex:0 0 92px;width:92px;align-self:center;border-radius:50%;
+    font-size:38px;line-height:1;border:2px solid #3b82f6;
+    background:radial-gradient(circle at 50% 32%,#1d4ed8,#0a1a38)}
+  .micbtn.live{border-color:var(--neon);
+    box-shadow:0 0 0 4px rgba(56,189,248,.25),0 0 26px var(--neon)}
+  .vheard{flex:0 0 auto;min-height:30px;font-size:19px;font-weight:700;
+    text-align:center;color:#e6f6ff;line-height:1.3}
+  .vinput{flex:0 0 46px;width:100%;background:#0a0a10;color:var(--txt);
+    border:1px solid var(--line);border-radius:12px;font-size:17px;
+    text-align:center;font-family:inherit}
+  .vact{flex:0 0 auto;min-height:22px;font-size:13px;color:var(--muted);
+    text-align:center}
+  .vlist{flex:1;min-height:0;width:100%;display:grid;
+    grid-template-columns:1fr 1fr;gap:5px;align-content:start;
+    font-size:12px;color:#9a9aa5;text-align:center}
+  .vlist span{background:#101016;border:1px solid #1c1c26;border-radius:9px;
+    padding:7px 3px}
 
   /* ---------- more page ---------- */
   .pwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
@@ -204,8 +235,9 @@ PHONE_UI = """<!DOCTYPE html>
     .tabs{height:30px}
     .tab{font-size:11px}
     .stage{gap:0}
-    .key{font-size:11px}
-    .key.sp{font-size:8px}
+    .key{font-size:18px}
+    .key.sp{font-size:11px}
+    .key.wide{font-size:12px}
     .bubble{font-size:28px;min-width:44px}
   }
 </style>
@@ -229,6 +261,7 @@ PHONE_UI = """<!DOCTYPE html>
   <nav class="tabs" role="tablist">
     <button type="button" class="tab on" data-tab="mouse" role="tab" aria-selected="true">الماوس</button>
     <button type="button" class="tab" data-tab="keys" role="tab" aria-selected="false">الكيبورد</button>
+    <button type="button" class="tab" data-tab="voice" role="tab" aria-selected="false">الصوت</button>
     <button type="button" class="tab" data-tab="more" role="tab" aria-selected="false">المزيد</button>
   </nav>
 
@@ -268,6 +301,11 @@ PHONE_UI = """<!DOCTYPE html>
       </div>
 
       <div class="quick">
+        <button type="button" data-act="combo" data-combo="alt+f4">قفل نافذة</button>
+        <button type="button" data-act="combo" data-combo="alt+tab">تبديل النافذة</button>
+        <button type="button" data-act="open" data-target="shell:MyComputerFolder">فتح الملفات</button>
+      </div>
+      <div class="quick">
         <button type="button" data-act="open" data-target="notepad">المفكرة</button>
         <button type="button" data-act="open" data-target="calc">الحاسبة</button>
         <button type="button" data-act="open" data-target="https://www.google.com">جوجل</button>
@@ -275,13 +313,40 @@ PHONE_UI = """<!DOCTYPE html>
     </section>
 
     <section class="page" data-panel="keys" hidden>
-      <div class="kbdbar">
-        <button type="button" class="lang on" id="langAR">عربي</button>
-        <button type="button" class="lang" id="langEN">EN</button>
-        <div class="kbdhint" id="kbdhint"></div>
+      <div class="kbdrot" id="kbdrot">
+        <div class="kbdbar">
+          <button type="button" class="lang on" id="langAR">عربي</button>
+          <button type="button" class="lang" id="langEN">EN</button>
+          <div class="kbdhint" id="kbdhint"></div>
+          <button type="button" class="lang" id="flipBtn">اقلب</button>
+          <button type="button" class="lang" id="backBtn">رجوع</button>
+        </div>
+        <div id="kbd" class="kbd"></div>
+        <div id="bubble" class="bubble"></div>
       </div>
-      <div id="kbd" class="kbd"></div>
-      <div id="bubble" class="bubble"></div>
+    </section>
+
+    <section class="page" data-panel="voice" hidden>
+      <div class="vwrap">
+        <button type="button" class="micbtn" id="micBtn" aria-label="اتكلم">
+          <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="#dbeafe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2.5" width="6" height="11" rx="3"></rect>
+            <path d="M5 11a7 7 0 0 0 14 0"></path>
+            <path d="M12 18v3.5"></path>
+          </svg>
+        </button>
+        <div class="vheard" id="vheard">دوس على الزرار واتكلم</div>
+        <input id="voiceIn" class="vinput" placeholder="أو اكتب الأمر هنا" autocomplete="off" enterkeyhint="go">
+        <div class="vact" id="vact"></div>
+        <div class="vlist">
+          <span>علي الصوت</span>
+          <span>وطي الصوت</span>
+          <span>افتح ماي كمبيوتر</span>
+          <span>افتح المتصفح</span>
+          <span>افتح جوجل</span>
+          <span>كتم / شغل الصوت</span>
+        </div>
+      </div>
     </section>
 
     <section class="page" data-panel="more" hidden>
@@ -318,7 +383,7 @@ PHONE_UI = """<!DOCTYPE html>
   var ballEl = document.getElementById("ball");
   var tabBtns = document.querySelectorAll("[data-tab]");
   var panels = document.querySelectorAll("[data-panel]");
-  var TABS = ["mouse", "keys", "more"];
+  var TABS = ["mouse", "keys", "voice", "more"];
   var current = "mouse";
 
   function say(msg){
@@ -363,6 +428,20 @@ PHONE_UI = """<!DOCTYPE html>
     }
     try { localStorage.setItem("pcctl_tab", name); } catch(e){}
     if(name === "mouse"){ startVolPoll(); } else { stopVolPoll(); }
+    updateRot();
+    lockOrientation(name === "keys");
+  }
+
+  function lockOrientation(on){
+    try {
+      if(!screen.orientation){ return; }
+      if(on && screen.orientation.lock){
+        var p = screen.orientation.lock("landscape");
+        if(p && p.catch){ p.catch(function(){}); }
+      } else if(!on && screen.orientation.unlock){
+        screen.orientation.unlock();
+      }
+    } catch(e){}
   }
 
   function post(payload, okMsg, quiet, onOk){
@@ -714,7 +793,9 @@ PHONE_UI = """<!DOCTYPE html>
     var i = TABS.indexOf(current);
     var n = (i + (dx > 0 ? 1 : -1) + TABS.length) % TABS.length;
     showTab(TABS[n]);
-    say(TABS[n] === "mouse" ? "الماوس" : (TABS[n] === "keys" ? "الكيبورد" : "المزيد"));
+    say(TABS[n] === "mouse" ? "الماوس" :
+        (TABS[n] === "keys" ? "الكيبورد" :
+         (TABS[n] === "voice" ? "الصوت" : "المزيد")));
   }, {passive:true});
 
   document.addEventListener("click", function(ev){
@@ -758,7 +839,7 @@ PHONE_UI = """<!DOCTYPE html>
   var bubbleEl = document.getElementById("bubble");
   var langAR = document.getElementById("langAR");
   var langEN = document.getElementById("langEN");
-  var K_LANG = "ar";
+  var LAYER = "ar";
   var mods = {ctrl: false, shift: false, alt: false, win: false};
 
   var SHIFTED = {
@@ -773,13 +854,13 @@ PHONE_UI = """<!DOCTYPE html>
   var EN_ROWS = [
     ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"],
     ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";", "'"],
-    ["z", "x", "c", "v", "b", "n", "m", ",", ".", "/"]
+    ["z", "x", "c", "v", "b", "n", "m", ",", "."]
   ];
 
   var AR_ROWS = [
     ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"],
     ["ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"],
-    ["ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ"]
+    ["ئ", "ء", "ؤ", "ر", "ى", "ة", "و", "ز", "ظ"]
   ];
 
   function mk(l, o){
@@ -795,58 +876,106 @@ PHONE_UI = """<!DOCTYPE html>
     return d;
   }
 
-  function buildRows(){
+  function layerKey(label, to, w){
+    return mk(label, {layer: to, w: w || 1.4, cls: "sp wide"});
+  }
+
+  function letterRows(which){
+    var letters = (which === "ar") ? AR_ROWS : EN_ROWS;
     var rows = [], r = [], i;
 
-    r = [mk("Esc", {k: "esc", w: 1.3, cls: "sp"})];
-    for(i = 1; i <= 12; i++){ r.push(mk("F" + i, {k: "f" + i, cls: "sp"})); }
-    r.push(mk("PrtSc", {k: "printscreen", w: 1.5, cls: "sp"}));
-    r.push(mk("Ins", {k: "insert", w: 1.1, cls: "sp"}));
-    r.push(mk("Home", {k: "home", w: 1.4, cls: "sp"}));
-    r.push(mk("PgUp", {k: "pageup", w: 1.4, cls: "sp", hold: true}));
-    r.push(mk("PgDn", {k: "pagedown", w: 1.4, cls: "sp", hold: true}));
-    r.push(mk("End", {k: "end", w: 1.2, cls: "sp"}));
-    r.push(mk("Del", {k: "delete", w: 1.2, cls: "sp", hold: true}));
-    rows.push(r);
-
-    r = [mk("`", {c: "`", sc: "~", cls: "sp"})];
-    for(i = 0; i < DIGITS.length; i++){ r.push(letterKey(DIGITS[i])); }
-    r.push(mk("⌫", {k: "backspace", w: 1.9, cls: "sp", hold: true}));
-    rows.push(r);
-
-    var letters = (K_LANG === "ar") ? AR_ROWS : EN_ROWS;
-
-    r = [mk("Tab", {k: "tab", w: 1.5, cls: "sp", hold: true})];
+    r = [];
     for(i = 0; i < letters[0].length; i++){ r.push(letterKey(letters[0][i])); }
-    if(K_LANG !== "ar"){
-      var bs = String.fromCharCode(92);
-      r.push(mk(bs, {c: bs, sc: "|"}));
-    }
+    r.push(mk("⌫", {k: "backspace", w: 1.6, cls: "sp", hold: true}));
     rows.push(r);
 
-    r = [mk("Caps", {k: "capslock", w: 1.7, cls: "sp"})];
+    r = [];
     for(i = 0; i < letters[1].length; i++){ r.push(letterKey(letters[1][i])); }
-    r.push(mk("Enter", {k: "enter", w: 2.1, cls: "sp"}));
     rows.push(r);
 
-    r = [mk("Shift", {m: "shift", w: 2.2, cls: "sp"})];
+    r = [mk("Shift", {m: "shift", w: 1.8, cls: "sp"})];
     for(i = 0; i < letters[2].length; i++){ r.push(letterKey(letters[2][i])); }
-    r.push(mk("Shift", {m: "shift", w: 2.2, cls: "sp"}));
+    r.push(mk("Enter", {k: "enter", w: 2, cls: "sp"}));
     rows.push(r);
 
-    r = [mk("Ctrl", {m: "ctrl", w: 1.5, cls: "sp"}),
-         mk("⊞", {m: "win", w: 1.2, cls: "sp"}),
-         mk("Alt", {m: "alt", w: 1.3, cls: "sp"}),
-         mk("مسافة", {c: " ", w: 5.5, cls: "sp", hold: true}),
-         mk("Alt", {m: "alt", w: 1.3, cls: "sp"}),
-         mk("Ctrl", {m: "ctrl", w: 1.5, cls: "sp"})];
-    var arrows = [["←", "left"], ["↑", "up"], ["↓", "down"], ["→", "right"]];
-    for(i = 0; i < arrows.length; i++){
-      r.push(mk(arrows[i][0], {k: arrows[i][1], w: 1.1, cls: "sp", hold: true}));
-    }
+    r = [layerKey("123", "num", 1.6),
+         layerKey(which === "ar" ? "EN" : "عربي", which === "ar" ? "en" : "ar", 1.6),
+         mk("مسافة", {c: " ", w: 6.5, cls: "sp", hold: true}),
+         layerKey("أزرار", "pc", 1.8)];
     rows.push(r);
 
     return rows;
+  }
+
+  function numRows(){
+    var rows = [], r = [], i;
+    var d1 = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+    var d2 = ["-", "/", ":", ";", "(", ")", "[", "]", "@", "&"];
+    var d3 = [".", ",", "?", "!", "%", "*", "+", "=", "#", "~"];
+
+    r = [];
+    for(i = 0; i < d1.length; i++){ r.push(letterKey(d1[i])); }
+    rows.push(r);
+
+    r = [];
+    for(i = 0; i < d2.length; i++){ r.push(letterKey(d2[i])); }
+    rows.push(r);
+
+    r = [mk("Shift", {m: "shift", w: 1.8, cls: "sp"})];
+    for(i = 0; i < d3.length; i++){ r.push(letterKey(d3[i])); }
+    r.push(mk("⌫", {k: "backspace", w: 1.6, cls: "sp", hold: true}));
+    rows.push(r);
+
+    r = [layerKey("حروف", "ar", 1.6),
+         layerKey("أزرار", "pc", 1.6),
+         mk("مسافة", {c: " ", w: 6.5, cls: "sp", hold: true}),
+         mk("Enter", {k: "enter", w: 2, cls: "sp"})];
+    rows.push(r);
+
+    return rows;
+  }
+
+  function pcRows(){
+    var rows = [], r = [], i;
+
+    r = [mk("Esc", {k: "esc", w: 1.5, cls: "sp"})];
+    for(i = 1; i <= 12; i++){ r.push(mk("F" + i, {k: "f" + i, w: 1, cls: "sp"})); }
+    r.push(mk("PrtSc", {k: "printscreen", w: 1.5, cls: "sp"}));
+    rows.push(r);
+
+    r = [mk("Tab", {k: "tab", w: 1.6, cls: "sp", hold: true}),
+         mk("Ins", {k: "insert", w: 1.3, cls: "sp"}),
+         mk("Home", {k: "home", w: 1.5, cls: "sp"}),
+         mk("PgUp", {k: "pageup", w: 1.5, cls: "sp", hold: true}),
+         mk("PgDn", {k: "pagedown", w: 1.5, cls: "sp", hold: true}),
+         mk("End", {k: "end", w: 1.3, cls: "sp"}),
+         mk("Del", {k: "delete", w: 1.3, cls: "sp", hold: true}),
+         mk("⌫", {k: "backspace", w: 1.6, cls: "sp", hold: true})];
+    rows.push(r);
+
+    r = [mk("Caps", {k: "capslock", w: 1.6, cls: "sp"}),
+         mk("Ctrl", {m: "ctrl", w: 1.5, cls: "sp"}),
+         mk("Alt", {m: "alt", w: 1.4, cls: "sp"}),
+         mk("⊞", {m: "win", w: 1.3, cls: "sp"}),
+         mk("←", {k: "left", w: 1.3, cls: "sp", hold: true}),
+         mk("↑", {k: "up", w: 1.3, cls: "sp", hold: true}),
+         mk("↓", {k: "down", w: 1.3, cls: "sp", hold: true}),
+         mk("→", {k: "right", w: 1.3, cls: "sp", hold: true})];
+    rows.push(r);
+
+    r = [layerKey("حروف", "ar", 1.7),
+         layerKey("123", "num", 1.4),
+         mk("مسافة", {c: " ", w: 6, cls: "sp", hold: true}),
+         mk("Enter", {k: "enter", w: 2.1, cls: "sp"})];
+    rows.push(r);
+
+    return rows;
+  }
+
+  function rowsFor(which){
+    if(which === "pc"){ return pcRows(); }
+    if(which === "num"){ return numRows(); }
+    return letterRows(which);
   }
 
   var bubbleT = null;
@@ -880,6 +1009,7 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   function act(d){
+    if(d.layer){ setLayer(d.layer); return; }
     if(d.m){
       mods[d.m] = !mods[d.m];
       refreshModKeys();
@@ -967,7 +1097,7 @@ PHONE_UI = """<!DOCTYPE html>
 
   function renderKbd(){
     kbdEl.innerHTML = "";
-    var rows = buildRows();
+    var rows = rowsFor(LAYER);
     var i, j;
     for(i = 0; i < rows.length; i++){
       var rowEl = document.createElement("div");
@@ -980,14 +1110,21 @@ PHONE_UI = """<!DOCTYPE html>
     refreshModKeys();
   }
 
-  function setLang(which){
-    K_LANG = which;
-    langAR.className = which === "ar" ? "lang on" : "lang";
-    langEN.className = which === "en" ? "lang on" : "lang";
+  function setLayer(which, quiet){
+    LAYER = which;
+    if(which === "ar" || which === "en"){
+      langAR.className = which === "ar" ? "lang on" : "lang";
+      langEN.className = which === "en" ? "lang on" : "lang";
+    }
     clearMods();
     renderKbd();
-    say(which === "ar" ? "كيبورد عربي" : "كيبورد انجليزي");
+    if(quiet){ return; }
+    say(which === "ar" ? "كيبورد عربي" :
+        (which === "en" ? "كيبورد انجليزي" :
+         (which === "num" ? "أرقام ورموز" : "أزرار الكمبيوتر")));
   }
+
+  function setLang(which){ setLayer(which); }
 
   langAR.addEventListener("click", function(){ setLang("ar"); });
   langEN.addEventListener("click", function(){ setLang("en"); });
@@ -1009,9 +1146,175 @@ PHONE_UI = """<!DOCTYPE html>
   document.addEventListener("click", function(ev){
     var b = ev.target.closest ? ev.target.closest("[data-act]") : null;
     if(!b){ return; }
-    if(b.getAttribute("data-act") === "open"){
+    var act = b.getAttribute("data-act");
+    if(act === "open"){
       post({cmd: "open", target: b.getAttribute("data-target")}, "بيفتح");
+    } else if(act === "combo"){
+      post({cmd: "combo", combo: b.getAttribute("data-combo")}, "تم");
+    } else if(act === "key"){
+      post({cmd: "key", key: b.getAttribute("data-key")}, "تم");
     }
+  });
+
+  /* ---------------- voice ---------------- */
+
+  var micBtn = document.getElementById("micBtn");
+  var vheard = document.getElementById("vheard");
+  var vact = document.getElementById("vact");
+  var voiceIn = document.getElementById("voiceIn");
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null, recOn = false, vTimer = null;
+
+  function vclean(t){
+    var src = String(t || ""), out = "", i, c;
+    for(i = 0; i < src.length; i++){
+      c = src.charCodeAt(i);
+      if(c >= 0x064B && c <= 0x0652){ continue; }
+      if(c === 0x0640){ continue; }
+      if(c === 0x0623 || c === 0x0625 || c === 0x0622){ c = 0x0627; }
+      if(c === 0x0649){ c = 0x064A; }
+      if(c === 0x0629){ c = 0x0647; }
+      if((c >= 0x0600 && c <= 0x06FF) || (c >= 0x30 && c <= 0x39) ||
+         (c >= 0x61 && c <= 0x7A) || (c >= 0x41 && c <= 0x5A)){
+        out += String.fromCharCode(c).toLowerCase();
+      } else {
+        out += " ";
+      }
+    }
+    var parts = out.split(" "), keep = [];
+    for(i = 0; i < parts.length; i++){ if(parts[i]){ keep.push(parts[i]); } }
+    return keep.join(" ");
+  }
+
+  var VCMDS = [
+    {label: "فتح الملفات",
+     keys: ["ماي كمبيوتر", "ماي كومبيوتر", "my computer", "جهاز الكمبيوتر",
+            "افتح الملفات", "الملفات", "الكمبيوتر بتاعي", "الكمبيوتر"],
+     run: function(){ post({cmd: "open", target: "shell:MyComputerFolder"}, "بيفتح الملفات"); }},
+    {label: "فتح المتصفح",
+     keys: ["افتح المتصفح", "المتصفح", "البراوزر", "براوزر", "افتح الانترنت", "الانترنت"],
+     run: function(){ post({cmd: "open", target: "https://www.google.com"}, "بيفتح المتصفح"); }},
+    {label: "فتح جوجل",
+     keys: ["افتح جوجل", "جوجل", "قوقل", "google", "افتح قوقل"],
+     run: function(){ post({cmd: "open", target: "https://www.google.com"}, "بيفتح جوجل"); }},
+    {label: "كتم الصوت",
+     keys: ["كتم الصوت", "اقفل الصوت", "اسكت الصوت", "من غير صوت", "كتم"],
+     run: function(){ post({cmd: "mute_set", muted: true}, "الصوت اتكتم"); }},
+    {label: "تشغيل الصوت",
+     keys: ["شغل الصوت", "فك الكتم", "رجع الصوت", "فتح الصوت"],
+     run: function(){ post({cmd: "mute_set", muted: false}, "الصوت رجع"); }},
+    {label: "الصوت أعلى",
+     keys: ["علي الصوت", "على الصوت", "ارفع الصوت", "زود الصوت", "الصوت اعلي",
+            "الصوت علي", "زود صوت", "اعلي الصوت"],
+     run: function(){ post({cmd: "volume_step", delta: 5}, "الصوت أعلى"); }},
+    {label: "الصوت أوطى",
+     keys: ["وطي الصوت", "نزل الصوت", "قلل الصوت", "اخفض الصوت", "الصوت وطي",
+            "وطي صوت", "اوطي الصوت"],
+     run: function(){ post({cmd: "volume_step", delta: -5}, "الصوت أوطى"); }}
+  ];
+
+  function vmatch(text){
+    var t = vclean(text);
+    if(!t){ return null; }
+    var i, j, c;
+    for(i = 0; i < VCMDS.length; i++){
+      c = VCMDS[i];
+      for(j = 0; j < c.keys.length; j++){
+        if(t.indexOf(vclean(c.keys[j])) >= 0){ return c; }
+      }
+    }
+    return null;
+  }
+
+  function vrun(text){
+    if(vTimer){ window.clearTimeout(vTimer); vTimer = null; }
+    var raw = String(text || "").trim();
+    if(!raw){ return; }
+    vheard.textContent = raw;
+    var c = vmatch(raw);
+    if(!c){
+      vact.textContent = "مش فاهم. جرب: علي الصوت، وطي الصوت، افتح جوجل";
+      return;
+    }
+    vact.textContent = "بنفذ: " + c.label;
+    c.run();
+    voiceIn.value = "";
+  }
+
+  voiceIn.addEventListener("input", function(){
+    vheard.textContent = voiceIn.value;
+    if(vTimer){ window.clearTimeout(vTimer); }
+    vTimer = window.setTimeout(function(){ vrun(voiceIn.value); }, 800);
+  });
+
+  voiceIn.addEventListener("keydown", function(ev){
+    if(ev.key === "Enter"){ ev.preventDefault(); vrun(voiceIn.value); }
+  });
+
+  function startRec(){
+    if(recOn){ try { rec.stop(); } catch(e){} return; }
+    try {
+      if(!rec){
+        rec = new SR();
+        rec.lang = "ar-EG";
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+        rec.onstart = function(){
+          recOn = true;
+          micBtn.className = "micbtn live";
+          vheard.textContent = "بسمع...";
+        };
+        rec.onresult = function(ev){
+          var txt = "", i;
+          for(i = ev.resultIndex; i < ev.results.length; i++){
+            txt += ev.results[i][0].transcript;
+          }
+          vheard.textContent = txt;
+          if(ev.results[ev.results.length - 1].isFinal){ vrun(txt); }
+        };
+        rec.onerror = function(ev){
+          vact.textContent = "الميك مش شغال (" + ev.error + "). دوس على الخانة واستخدم ميك الكيبورد.";
+        };
+        rec.onend = function(){ recOn = false; micBtn.className = "micbtn"; };
+      }
+      rec.start();
+    } catch(e){
+      vact.textContent = "الميك مش شغال. دوس على الخانة واستخدم ميك الكيبورد.";
+    }
+  }
+
+  micBtn.addEventListener("click", function(){
+    if(SR && window.isSecureContext){ startRec(); return; }
+    vact.textContent = "دوس على الخانة اللي تحت، وبعدين على الميك في كيبورد الفون.";
+    try { voiceIn.focus(); } catch(e){}
+  });
+
+  /* ---------------- keyboard rotate flip ---------------- */
+
+  var flipped = false;
+
+  function updateRot(){
+    var portrait = window.innerHeight > window.innerWidth;
+    var onKeys = (current === "keys");
+    var cls = onKeys ? "kbpage" : "";
+    if(onKeys && portrait){ cls += flipped ? " rot flip" : " rot"; }
+    document.body.className = cls;
+  }
+
+  document.getElementById("backBtn").addEventListener("click", function(){
+    showTab("mouse");
+  });
+
+  document.getElementById("flipBtn").addEventListener("click", function(){
+    flipped = !flipped;
+    updateRot();
+    say(flipped ? "اتقلب" : "رجع زي ما كان");
+  });
+
+  window.addEventListener("resize", updateRot);
+  window.addEventListener("orientationchange", function(){
+    window.setTimeout(updateRot, 300);
   });
 
   var armedPower = null, armedT = null;
@@ -1197,6 +1500,20 @@ def save_settings():
             json.dump(SETTINGS, fh)
     except Exception:
         pass
+
+
+def pin_from_settings():
+    value = str(SETTINGS.get("pin") or "").strip()
+    if value.isdigit() and 4 <= len(value) <= 8:
+        return value
+    return None
+
+
+def remember_pin(pin):
+    pin = str(pin)
+    SETTINGS["pin"] = pin
+    save_settings()
+    return pin
 
 
 def set_speech(on, remember=True):
@@ -1976,12 +2293,37 @@ def run_window(app, pc):
     url_box.pack(fill="x", padx=24, pady=6)
 
     tk.Label(root, text="الرقم السري", font=mid, bg="#0b0b0d", fg="#a1a1aa").pack(pady=(14, 0))
-    tk.Label(root, text=app.pin, font=big, bg="#0b0b0d", fg="#facc15").pack()
+    pin_var = tk.StringVar(value=app.pin)
+    tk.Label(root, textvariable=pin_var, font=big,
+             bg="#0b0b0d", fg="#facc15").pack()
+    tk.Label(root, text="الرقم ثابت، مش بيتغير لوحده. الفون بيفتكره.",
+             font=small, bg="#0b0b0d", fg="#71717a").pack()
 
     def say_again():
         speak("اللينك مكتوب على الشاشة. الرقم السري " + " ".join(app.pin),
               "The link is on the screen. Address %s. Port %d. Code %s."
               % (spoken_ip(app.ip), app.port, " ".join(app.pin)))
+
+    def change_pin():
+        from tkinter import simpledialog, messagebox
+        new = simpledialog.askstring(
+            "تغيير الرقم", "اكتب الرقم الجديد (٤ ل ٨ أرقام):", parent=root)
+        if new is None:
+            return
+        clean = "".join(ch for ch in str(new) if ch.isdigit())
+        if not (4 <= len(clean) <= 8):
+            messagebox.showwarning(
+                "الرقم مش مظبوط", "الرقم لازم يكون من ٤ ل ٨ أرقام.")
+            return
+        app.pin = clean
+        app.fails = 0
+        app.lock_until = 0.0
+        remember_pin(clean)
+        pin_var.set(clean)
+        url_var.set(app.url_with_pin)
+        status_var.set("الرقم اتغير")
+        speak("الرقم الجديد " + " ".join(clean),
+              "New code %s" % " ".join(clean))
 
     def copy_link():
         try:
@@ -1998,6 +2340,9 @@ def run_window(app, pc):
               bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
               relief="flat", padx=18, pady=12).pack(side="right", padx=8)
     tk.Button(buttons, text="انسخ اللينك", font=mid, command=copy_link,
+              bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
+              relief="flat", padx=18, pady=12).pack(side="right", padx=8)
+    tk.Button(buttons, text="تغيير الرقم", font=mid, command=change_pin,
               bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
               relief="flat", padx=18, pady=12).pack(side="right", padx=8)
 
@@ -2100,7 +2445,10 @@ def main(argv=None):
         add_firewall_rule(args.port)
         return 0
 
-    pin = args.pin or ("%06d" % random.randrange(0, 1000000))
+    pin = args.pin or pin_from_settings()
+    if not pin:
+        pin = "%06d" % random.randrange(0, 1000000)
+        remember_pin(pin)
     pc = make_backend()
     ip = lan_ip()
     app = App(pc, pin, args.port, ip)
