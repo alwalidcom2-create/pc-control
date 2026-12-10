@@ -100,10 +100,16 @@ PHONE_UI = """<!DOCTYPE html>
   .wslot{position:absolute;left:50%;top:16%;bottom:16%;width:22px;
     margin-left:-11px;border-radius:11px;background:#05050a;
     border:1px solid #1e1e2a;overflow:hidden}
-  .wknurl{position:absolute;left:3px;right:3px;top:50%;height:26px;
-    margin-top:-13px;border-radius:6px;
-    background:repeating-linear-gradient(180deg,#3a3a4a 0 2px,#14141c 2px 5px);
+  .wknurl{position:absolute;left:3px;right:3px;top:-10px;bottom:-10px;
+    border-radius:6px;will-change:transform;
+    background:repeating-linear-gradient(180deg,#4b4b60 0 2px,#14141c 2px 5px);
     box-shadow:0 0 10px rgba(56,189,248,.35)}
+  .wheel.live{border-color:var(--neon);
+    box-shadow:0 0 12px rgba(56,189,248,.4)}
+  .wslot{transition:box-shadow .1s linear,border-color .1s linear}
+  .wheel.notch .wslot{box-shadow:0 0 15px rgba(56,189,248,.85);
+    border-color:var(--neon)}
+  .warrow.on{color:var(--neon);text-shadow:0 0 8px var(--neon)}
   .warrow{position:absolute;left:0;right:0;text-align:center;font-size:10px;
     color:#4a4a5c}
   .warrow.up{top:3px}
@@ -606,20 +612,47 @@ PHONE_UI = """<!DOCTYPE html>
   /* ---------------- mouse wheel ---------------- */
 
   var wheelEl = document.getElementById("wheel");
+  var wKnurl = wheelEl.querySelector(".wknurl");
+  var wUpEl = wheelEl.querySelector(".warrow.up");
+  var wDnEl = wheelEl.querySelector(".warrow.dn");
   var wActive = false, wLastY = 0, wAcc = 0, wFlush = 0;
+  var wRot = 0, wGlowT = null;
+  var WPER = 5;          /* المسافة بين خطين في العجلة (بكسل) */
+
+  function wPaint(){
+    var off = ((wRot % WPER) + WPER) % WPER;
+    wKnurl.style.transform = "translateY(" + off.toFixed(1) + "px)";
+  }
+
+  function wFlash(dir){
+    wheelEl.className = "wheel live notch";
+    wUpEl.className = "warrow up" + (dir > 0 ? " on" : "");
+    wDnEl.className = "warrow dn" + (dir < 0 ? " on" : "");
+    if(wGlowT){ window.clearTimeout(wGlowT); }
+    wGlowT = window.setTimeout(function(){
+      wheelEl.className = wActive ? "wheel live" : "wheel";
+      wUpEl.className = "warrow up";
+      wDnEl.className = "warrow dn";
+    }, 110);
+  }
 
   function wStart(ev){
     if(ev.cancelable){ ev.preventDefault(); }
     wActive = true; wAcc = 0; wFlush = 0;
     wLastY = pointOf(ev).y;
+    wKnurl.style.transition = "none";
+    wheelEl.className = "wheel live";
   }
 
   function wMove(ev){
     if(!wActive){ return; }
     if(ev.cancelable){ ev.preventDefault(); }
     var y = pointOf(ev).y;
-    wAcc += (wLastY - y);
+    var dy = wLastY - y;
     wLastY = y;
+    wAcc += dy;
+    wRot += dy * 1.6;
+    wPaint();
     var now = Date.now();
     if(now - wFlush >= 55){ wFlush = now; wFlushScroll(); }
   }
@@ -630,6 +663,7 @@ PHONE_UI = """<!DOCTYPE html>
     wAcc -= notches * 22;
     if(notches > 6){ notches = 6; }
     if(notches < -6){ notches = -6; }
+    wFlash(notches);
     post({cmd:"scroll", amount: notches}, "", true);
   }
 
@@ -637,6 +671,10 @@ PHONE_UI = """<!DOCTYPE html>
     if(!wActive){ return; }
     wActive = false;
     wFlushScroll();
+    wheelEl.className = "wheel";
+    wKnurl.style.transition = "transform .22s cubic-bezier(.2,.8,.3,1)";
+    wKnurl.style.transform = "translateY(0px)";
+    wRot = 0;
   }
 
   if(TOUCH){
