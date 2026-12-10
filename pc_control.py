@@ -456,7 +456,7 @@ PHONE_UI = """<!DOCTYPE html>
 
       <div class="airrow">
         <button type="button" id="airBtn">هواء</button>
-        <input type="range" id="airSens" min="1" max="10" step="1" value="4">
+        <input type="range" id="airSens" min="1" max="10" step="1" value="6">
         <button type="button" id="airZero">تصفير</button>
       </div>
 
@@ -1087,7 +1087,12 @@ PHONE_UI = """<!DOCTYPE html>
       (airInv.x ? "x" : "") + (airInv.y ? "y" : "")); } catch(e){}
   }
 
-  function airSens(){ return airSensEl ? (parseInt(airSensEl.value, 10) || 4) * 0.9 : 4; }
+  /* حساسية الماوس: رقم السلايدر × 11 بكسل لكل درجة لف. */
+  function airSens(){
+    var v = airSensEl ? (parseInt(airSensEl.value, 10) || 6) : 6;
+    if(v < 1){ v = 1; } else if(v > 10){ v = 10; }
+    return v * 2.2;
+  }
 
   function airZero(){ airLast = null; }
 
@@ -1103,11 +1108,11 @@ PHONE_UI = """<!DOCTYPE html>
     airLast = {g: g, b: b};
     /* نقلة كبيرة = لف الفون بسرعة، مش تحكم */
     if(Math.abs(db) > 20 || Math.abs(dg) > 20){ return; }
-    if(Math.abs(db) < 0.15 && Math.abs(dg) < 0.15){ return; }
+    if(Math.abs(db) < 0.04 && Math.abs(dg) < 0.04){ return; }
     var k = airSens();
     var sx = airInv.x ? -1 : 1, sy = airInv.y ? -1 : 1;
-    vx += sx * dg * k * 6;
-    vy += sy * db * k * 6;
+    vx += sx * dg * k * 5;
+    vy += sy * db * k * 5;
     if(sw > 0 && sh > 0){
       if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
       if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
