@@ -23,6 +23,7 @@ import os
 import random
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import threading
@@ -31,7 +32,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
 APP_TITLE = "جهاز التحكم"
-VERSION = "0.1"
+VERSION = "0.10"
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+CERT_FILE = os.path.join(_HERE, "cert.pem")
+KEY_FILE = os.path.join(_HERE, "key.pem")
 IS_WIN = sys.platform.startswith("win")
 
 PHONE_UI = """<!DOCTYPE html>
@@ -254,6 +259,10 @@ PHONE_UI = """<!DOCTYPE html>
     background:#101016;border:1px solid #1c1c26;border-radius:14px;padding:6px;
     color:#cfe9ff;font-size:15px;font-family:inherit;text-align:center}
   .vlist button:active{background:#1b2b3a;border-color:var(--neon)}
+  .vmic{flex:0 0 auto;width:100%;font-size:12px;line-height:1.5;
+    text-align:center;color:#ffd08a;background:#1d1508;border:1px solid #6b4a10;
+    border-radius:10px;padding:6px 8px}
+  .vmic.ok{color:#9ff0c0;background:#08221a;border-color:#1c6b4a}
   .vchoices{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:5px;
     max-height:30%;overflow:auto}
   .vchoices button{width:100%;padding:9px 8px;border-radius:11px;font-size:13px;
@@ -416,6 +425,7 @@ PHONE_UI = """<!DOCTYPE html>
         <div class="vheard" id="vheard">دوس على الزرار واتكلم</div>
         <input id="voiceIn" class="vinput" placeholder="أو اكتب الأمر هنا" autocomplete="off" enterkeyhint="go">
         <div class="vact" id="vact"></div>
+        <div class="vmic" id="vmic"></div>
         <div class="vchoices" id="vchoices"></div>
         <div class="vlist" id="vlist">
           <button type="button" data-say="افتح ماي كمبيوتر">افتح ماي كمبيوتر</button>
@@ -1378,6 +1388,27 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   var vchoicesEl = document.getElementById("vchoices");
+  var vmicEl = document.getElementById("vmic");
+
+  function micStatus(){
+    if(!vmicEl){ return; }
+    var https = (window.location.protocol === "https:");
+    var sr = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    if(!https){
+      vmicEl.className = "vmic";
+      vmicEl.textContent = "الميك جوه الصفحة مش شغال على اللينك ده (http). افتح لينك " +
+        "https اللي على شاشة الكمبيوتر مرة واحدة، أو استخدم ميك كيبورد الفون في الخانة.";
+      return;
+    }
+    if(!sr){
+      vmicEl.className = "vmic";
+      vmicEl.textContent = "المتصفح ده مش بيدعم التسميع. استخدم ميك كيبورد الفون في خانة الكتابة.";
+      return;
+    }
+    vmicEl.className = "vmic ok";
+    vmicEl.textContent = "الميك جاهز. دوس على الزرار الكبير واتكلم بالمصري.";
+  }
+  micStatus();
   var vhistEl = document.getElementById("vhist");
   var HIST = [];
   try { HIST = JSON.parse(localStorage.getItem("pcctl_hist") || "[]") || []; }
@@ -2577,12 +2608,22 @@ def _named_item(words):
     return None
 
 
+FILLER = ("يا", "من", "فضلك", "لو", "سمحت", "ممكن", "ياريت", "برجاء",
+          "بقى", "كمان", "بليز", "please", "عايز", "عايزه", "عايزة",
+          "محتاج", "لي", "ليا", "هو", "هي")
+
+
+def strip_filler(words):
+    out = [x for x in words if x not in FILLER]
+    return out or words
+
+
 def parse_command(text):
     raw = str(text or "").strip()
     n = ar_norm(raw)
     if not n:
         return {"kind": "none", "heard": raw}
-    w = n.split()
+    w = strip_filler(n.split())
 
     def sub(*a):
         return any(x in n for x in a)
@@ -2653,6 +2694,10 @@ def parse_command(text):
     if name:
         return {"kind": "program", "heard": raw, "name": name,
                 "label": "بفتح: " + name}
+    guess = " ".join([x for x in w if x not in VERB_OPEN])
+    if guess and len(guess) > 2:
+        return {"kind": "item", "heard": raw, "name": guess, "where": None,
+                "label": "بدور على: " + guess}
     return {"kind": "none", "heard": raw}
 
 
@@ -2813,6 +2858,7 @@ class App(object):
         self.fails = 0
         self.lock_until = 0.0
         self.lock = threading.Lock()
+        self.tls_port = 0
 
     @property
     def url(self):
@@ -2821,6 +2867,18 @@ class App(object):
     @property
     def url_with_pin(self):
         return "%s/?pin=%s" % (self.url, self.pin)
+
+    @property
+    def url_https(self):
+        if not self.tls_port:
+            return ""
+        return "https://%s:%d" % (self.ip, self.tls_port)
+
+    @property
+    def url_https_pin(self):
+        if not self.tls_port:
+            return ""
+        return "%s/?pin=%s" % (self.url_https, self.pin)
 
     def check_pin(self, value):
         with self.lock:
@@ -3017,6 +3075,29 @@ def make_server(port, app):
     raise SystemExit("مش لاقي بورت فاضي: %s" % last)
 
 
+def make_tls_server(port, app):
+    if not (os.path.exists(CERT_FILE) and os.path.exists(KEY_FILE)):
+        return None
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    try:
+        ctx.load_cert_chain(CERT_FILE, KEY_FILE)
+    except Exception as exc:
+        print("  مش قادر أقرا الشهادة: %s" % exc)
+        return None
+    last = None
+    for candidate in range(port, port + 25):
+        try:
+            srv = ControlServer(("0.0.0.0", candidate), Handler, app)
+            srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+            app.tls_port = candidate
+            return srv
+        except OSError as exc:
+            last = exc
+            continue
+    print("  مش لاقي بورت فاضي للـ https: %s" % last)
+    return None
+
+
 def add_firewall_rule(port):
     if not IS_WIN:
         print("ده بيشتغل على ويندوز بس.")
@@ -3074,10 +3155,18 @@ def run_window(app, pc):
              bg="#0b0b0d", fg="#d4d4d8").pack(pady=(0, 10))
 
     url_var = tk.StringVar(value=app.url_with_pin)
+    tls_var = tk.StringVar(
+        value=(app.url_https_pin or "الميك محتاج ملفات الشهادة (cert.pem و key.pem)"))
     url_box = tk.Entry(root, textvariable=url_var, font=big, justify="left",
                        bg="#15151a", fg="#f4f4f5", insertbackground="#f4f4f5",
                        relief="flat", bd=12)
     url_box.pack(fill="x", padx=24, pady=6)
+
+    tk.Label(root, text="لينك الميك (https):", font=mid, bg="#0b0b0d",
+             fg="#a1a1aa").pack(pady=(6, 0))
+    tk.Entry(root, textvariable=tls_var, font=("Consolas", 11), justify="left",
+             bg="#101018", fg="#8ef0b0", relief="flat", bd=8,
+             readonlybackground="#101018").pack(fill="x", padx=24, pady=4)
 
     tk.Label(root, text="الرقم السري", font=mid, bg="#0b0b0d", fg="#a1a1aa").pack(pady=(14, 0))
     pin_var = tk.StringVar(value=app.pin)
@@ -3108,6 +3197,7 @@ def run_window(app, pc):
         remember_pin(clean)
         pin_var.set(clean)
         url_var.set(app.url_with_pin)
+        tls_var.set(app.url_https_pin or "")
         status_var.set("الرقم اتغير")
         speak("الرقم الجديد " + " ".join(clean),
               "New code %s" % " ".join(clean))
@@ -3243,6 +3333,10 @@ def main(argv=None):
 
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
+    tls = make_tls_server(args.port + 1, app)
+    if tls is not None:
+        threading.Thread(target=tls.serve_forever, daemon=True).start()
+
     line = "=" * 62
     print(line)
     print("  %s - شغال" % APP_TITLE)
@@ -3252,6 +3346,10 @@ def main(argv=None):
     print("")
     print("  اللينك الكامل (فيه الرقم):")
     print("  %s" % app.url_with_pin)
+    if app.tls_port:
+        print("")
+        print("  لينك الميك (https - المتصفح هيحذرك مرة، دوس متابعة):")
+        print("  %s" % app.url_https_pin)
     print("")
     print("  الفون والكمبيوتر لازم يكونوا على نفس شبكة الواي فاي.")
     print("  لو الفون مش عارف يوصل: شغّل مرة واحدة")
@@ -3263,6 +3361,8 @@ def main(argv=None):
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "address.txt"), "w", encoding="utf-8") as fh:
             fh.write(app.url_with_pin + "\n")
+            if app.url_https_pin:
+                fh.write(app.url_https_pin + "\n")
     except Exception:
         pass
 
