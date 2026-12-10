@@ -38,64 +38,85 @@ PHONE_UI = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0b0d">
+<meta name="theme-color" content="#0a0a0c">
 <meta name="mobile-web-app-capable" content="yes">
 <title>جهاز التحكم</title>
 <style>
-  :root{color-scheme:dark}
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:#0b0b0d;color:#f4f4f5;
-    font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
-  body{padding:14px 12px 48px;-webkit-text-size-adjust:100%;overscroll-behavior:none}
-  h1{font-size:23px;margin:0;font-weight:700}
-  h2{font-size:19px;margin:0 0 10px;color:#a1a1aa;font-weight:600}
+  :root{color-scheme:dark;
+    --bg:#0a0a0c;--card:#141419;--card2:#1b1b22;--line:#2a2a33;
+    --txt:#f2f2f5;--muted:#9a9aa5;--accent:#2563eb;--accent2:#3b82f6;--gold:#facc15}
+  *{box-sizing:border-box;-webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:system-ui,"Segoe UI",Tahoma,sans-serif;
+    touch-action:manipulation;overscroll-behavior:none}
+  body{padding:10px 10px 18px;-webkit-text-size-adjust:100%}
+  input,textarea{-webkit-user-select:text;user-select:text}
+
+  h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.2px}
+  h2{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
   .bar{display:flex;align-items:center;justify-content:space-between;
-    gap:10px;margin-bottom:14px}
-  .dot{width:15px;height:15px;border-radius:50%;background:#b91c1c;
-    display:inline-block;vertical-align:middle;margin-inline-end:8px}
-  .dot.on{background:#16a34a}
-  #status{font-size:17px;color:#d4d4d8}
-  section{background:#15151a;border:1px solid #26262e;border-radius:16px;
-    padding:12px;margin-bottom:14px}
-  .grid{display:grid;gap:10px}
+    gap:8px;margin-bottom:10px}
+  .pill{font-size:13px;color:var(--muted);display:flex;align-items:center;
+    gap:6px;background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:4px 10px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#b91c1c;
+    display:inline-block}
+  .dot.on{background:#22c55e}
+
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:5px;margin-bottom:10px}
+  button{appearance:none;-webkit-appearance:none;border:1px solid var(--line);
+    background:var(--card2);color:var(--txt);border-radius:11px;
+    padding:4px 6px;min-height:52px;font-size:17px;font-weight:600;
+    line-height:1.2;width:100%;font-family:inherit;
+    touch-action:manipulation}
+  button:active{background:#2b2b35}
+  button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .tab{min-height:42px;font-size:15px;font-weight:600;background:transparent;
+    border-color:transparent;color:var(--muted);border-radius:10px}
+  .tab.on{background:var(--accent);border-color:var(--accent2);color:#fff}
+  button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+  button.primary{background:var(--accent);border-color:var(--accent2)}
+  button.danger{background:#7f1d1d;border-color:#991b1b}
+  button.small{min-height:46px;font-size:15px;font-weight:600;
+    background:#17171d;color:#c2c2cb;border-color:#242430}
+  .speeds button{min-height:44px;font-size:15px}
+
+  .panel{background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:10px}
+  .grid{display:grid;gap:7px}
   .g2{grid-template-columns:1fr 1fr}
   .g3{grid-template-columns:1fr 1fr 1fr}
-  button{appearance:none;-webkit-appearance:none;border:1px solid #3f3f46;
-    background:#1f1f27;color:#f4f4f5;border-radius:14px;padding:8px 10px;
-    min-height:78px;font-size:21px;font-weight:600;line-height:1.25;
-    width:100%;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-  button:active{background:#3b3b46}
-  button.on{border-color:#facc15;box-shadow:0 0 0 2px #facc15 inset}
-  button.primary{background:#1d4ed8;border-color:#2563eb}
-  button.danger{background:#7f1d1d;border-color:#991b1b}
-  button.small{min-height:58px;font-size:17px;font-weight:600;background:#181820;color:#c4c4cc;border-color:#33333c}
-  button:focus{outline:4px solid #facc15;outline-offset:2px}
-  input,textarea{width:100%;background:#0b0b0d;color:#f4f4f5;
-    border:1px solid #3f3f46;border-radius:14px;padding:14px;font-size:20px;
-    font-family:inherit}
-  textarea{min-height:90px;resize:vertical}
-  input:focus,textarea:focus{outline:3px solid #facc15;outline-offset:1px}
-  label{display:block;font-size:17px;margin-bottom:8px;color:#d4d4d8}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .gap{margin-top:8px}
+
+  input,textarea{width:100%;background:#0a0a0c;color:var(--txt);
+    border:1px solid var(--line);border-radius:11px;padding:11px;
+    font-size:17px;font-family:inherit}
+  textarea{min-height:78px;resize:none}
+  input:focus,textarea:focus{outline:3px solid var(--gold);outline-offset:1px}
+  label{display:block;font-size:13px;margin-bottom:5px;color:var(--muted)}
+  .hint{font-size:13px;line-height:1.45;color:var(--muted);
+    margin:6px 2px 8px;text-align:center}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;
     clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0;margin:-1px}
-  .sp{height:10px}
-  p{font-size:18px;line-height:1.6;color:#d4d4d8;margin:0 0 12px}
-  .hint{font-size:16px;line-height:1.5;color:#a1a1aa;margin:0 0 10px}
-  #pad{position:relative;width:100%;max-width:330px;aspect-ratio:1 / 1;
-    margin:4px auto 0;border-radius:50%;border:2px solid #3f3f46;
-    background:radial-gradient(circle at 50% 45%,#1d1d24 0%,#111116 72%);
-    touch-action:none;user-select:none;-webkit-user-select:none;
-    -webkit-tap-highlight-color:transparent;display:flex;
-    align-items:center;justify-content:center}
-  #pad:focus{outline:4px solid #facc15;outline-offset:3px}
-  #pad .cross{position:absolute;left:50%;top:50%;background:#26262e;
+  p{font-size:16px;line-height:1.55;color:var(--muted);margin:0 0 10px}
+
+  #pad{position:relative;width:100%;max-width:240px;aspect-ratio:1 / 1;
+    margin:0 auto;border-radius:50%;border:2px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#1c1c24 0%,#101014 72%);
+    touch-action:none;display:flex;align-items:center;justify-content:center}
+  #pad:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+  #pad .cross{position:absolute;left:50%;top:50%;background:#242430;
     pointer-events:none}
-  #pad .cross.h{width:1px;height:62%;transform:translate(-50%,-50%)}
-  #pad .cross.v{height:1px;width:62%;transform:translate(-50%,-50%)}
-  #ball{width:98px;height:98px;border-radius:50%;background:#2b2b36;
-    border:2px solid #52525b;pointer-events:none;
+  #pad .cross.h{width:1px;height:64%;transform:translate(-50%,-50%)}
+  #pad .cross.v{height:1px;width:64%;transform:translate(-50%,-50%)}
+  #ball{width:72px;height:72px;border-radius:50%;background:#2b2b36;
+    border:2px solid #4b4b57;pointer-events:none;
     transition:transform .12s ease-out}
-  #ball.drag{background:#1d4ed8;border-color:#60a5fa;transition:none}
+  #ball.drag{background:var(--accent);border-color:#60a5fa;transition:none}
 </style>
 </head>
 <body>
@@ -104,25 +125,29 @@ PHONE_UI = """<!DOCTYPE html>
 
 <div id="gate">
   <h1>جهاز التحكم</h1>
-  <div class="sp"></div>
-  <p>اكتب الرقم اللي بيقوله الكمبيوتر. لو الكمبيوتر قاله بصوت عالي، اكتبه هنا.</p>
+  <div style="height:10px"></div>
+  <p>اكتب الرقم اللي بيقوله الكمبيوتر.</p>
   <label for="pin">الرقم السري</label>
   <input id="pin" inputmode="numeric" autocomplete="one-time-code"
          maxlength="6" enterkeyhint="go" autofocus>
-  <div class="sp"></div>
+  <div style="height:10px"></div>
   <button type="button" class="primary" id="gateBtn">دخول</button>
 </div>
 
 <div id="app" hidden>
-  <div class="bar">
+  <header class="bar">
     <h1>جهاز التحكم</h1>
-    <span id="status"><span id="dot" class="dot"></span>جاري التوصيل</span>
-  </div>
+    <span class="pill"><span id="dot" class="dot"></span><span id="status">جاري التوصيل</span></span>
+  </header>
 
-  <section>
-    <h2>الماوس</h2>
-    <p class="hint" id="padHint">حط صباعك جوه الدايرة واسحب، الماوس بيتحرك معاك.
-      وعشان تدوس، ارفع صباعك ودوس دوسة خفيفة على الدايرة.</p>
+  <nav class="tabs" role="tablist" aria-label="أقسام التحكم">
+    <button type="button" class="tab on" role="tab" data-tab="mouse" aria-selected="true">الماوس</button>
+    <button type="button" class="tab" role="tab" data-tab="keys" aria-selected="false" tabindex="-1">الكيبورد</button>
+    <button type="button" class="tab" role="tab" data-tab="open" aria-selected="false" tabindex="-1">افتح</button>
+    <button type="button" class="tab" role="tab" data-tab="more" aria-selected="false" tabindex="-1">المزيد</button>
+  </nav>
+
+  <section class="panel" data-panel="mouse">
     <div id="pad" tabindex="0" role="group"
          aria-label="دايرة تحريك الماوس. اسحب للتحريك، ودوس دوسة خفيفة للضغط."
          aria-describedby="padHint">
@@ -130,13 +155,13 @@ PHONE_UI = """<!DOCTYPE html>
       <div class="cross v" aria-hidden="true"></div>
       <div id="ball" aria-hidden="true"></div>
     </div>
-    <div class="grid g3" style="margin-top:12px">
+    <p class="hint" id="padHint">اسحب للتحريك. ارفع صباعك ودوس دوسة خفيفة للضغط.</p>
+    <div class="grid g3 speeds">
       <button type="button" id="speedSlow">أبطأ</button>
       <button type="button" id="speedMid" class="on">متوسطة</button>
       <button type="button" id="speedFast">أسرع</button>
     </div>
-    <h2 style="margin-top:16px">أزرار التحريك</h2>
-    <div class="grid g3" dir="ltr">
+    <div class="grid g3 gap" dir="ltr">
       <div aria-hidden="true"></div>
       <button type="button" data-act="move" data-dx="0" data-dy="-1">فوق</button>
       <div aria-hidden="true"></div>
@@ -147,49 +172,35 @@ PHONE_UI = """<!DOCTYPE html>
       <button type="button" data-act="move" data-dx="0" data-dy="1">تحت</button>
       <div aria-hidden="true"></div>
     </div>
-    <div class="grid g2" style="margin-top:10px">
+    <div class="grid g2 gap">
       <button type="button" data-act="scroll" data-amount="1">سكرول لفوق</button>
       <button type="button" data-act="scroll" data-amount="-1">سكرول لتحت</button>
-    </div>
-    <h2 style="margin-top:16px">أزرار تانية للماوس</h2>
-    <div class="grid g2">
       <button type="button" class="small" data-act="click" data-button="right">كليك يمين</button>
-      <button type="button" class="small" data-act="click" data-button="left" data-count="2">دبل كليك</button>
+      <button type="button" class="small" data-act="click" data-count="2">دبل كليك</button>
     </div>
   </section>
 
-  <section>
-    <h2>اكتب على الكمبيوتر</h2>
-    <label for="txt">الكلام اللي هيتكتب</label>
+  <section class="panel" data-panel="keys" hidden>
+    <label for="txt">اكتب على الكمبيوتر</label>
     <textarea id="txt" placeholder="اكتب هنا، أو استخدم المايك في الكيبورد"></textarea>
-    <div class="sp"></div>
+    <div class="gap"></div>
     <button type="button" class="primary" id="sendText">اكتب الكلام</button>
-  </section>
-
-  <section>
-    <h2>أزرار الكيبورد</h2>
+    <div class="gap"></div>
     <div class="grid g3">
       <button type="button" data-act="key" data-key="enter">إدخال</button>
       <button type="button" data-act="key" data-key="space">مسافة</button>
-      <button type="button" data-act="key" data-key="backspace">امسح حرف</button>
+      <button type="button" data-act="key" data-key="backspace">امسح</button>
       <button type="button" data-act="key" data-key="tab">تاب</button>
       <button type="button" data-act="key" data-key="esc">إلغاء</button>
       <button type="button" data-act="key" data-key="delete">امسح لقدام</button>
     </div>
-    <h2 style="margin-top:16px">الأسهم</h2>
-    <div class="grid g3" dir="ltr">
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="key" data-key="up">سهم فوق</button>
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="key" data-key="left">سهم شمال</button>
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="key" data-key="right">سهم يمين</button>
-      <div aria-hidden="true"></div>
-      <button type="button" data-act="key" data-key="down">سهم تحت</button>
-      <div aria-hidden="true"></div>
+    <div class="grid g4 gap" dir="ltr">
+      <button type="button" data-act="key" data-key="left">شمال</button>
+      <button type="button" data-act="key" data-key="up">فوق</button>
+      <button type="button" data-act="key" data-key="down">تحت</button>
+      <button type="button" data-act="key" data-key="right">يمين</button>
     </div>
-    <h2 style="margin-top:16px">اختصارات</h2>
-    <div class="grid g3">
+    <div class="grid g3 gap">
       <button type="button" data-act="combo" data-combo="ctrl+c">نسخ</button>
       <button type="button" data-act="combo" data-combo="ctrl+v">لصق</button>
       <button type="button" data-act="combo" data-combo="ctrl+x">قص</button>
@@ -202,20 +213,19 @@ PHONE_UI = """<!DOCTYPE html>
     </div>
   </section>
 
-  <section>
-    <h2>افتح حاجة على الكمبيوتر</h2>
+  <section class="panel" data-panel="open" hidden>
     <label for="openIn">اسم برنامج، أو لينك، أو مسار ملف</label>
     <input id="openIn" placeholder="مثلا: notepad" enterkeyhint="go">
-    <div class="sp"></div>
+    <div class="gap"></div>
     <button type="button" class="primary" id="openBtn">افتح</button>
-    <div class="grid g3" style="margin-top:10px">
+    <div class="grid g3 gap">
       <button type="button" data-act="open" data-target="notepad">المفكرة</button>
-      <button type="button" data-act="open" data-target="calc">الآلة الحاسبة</button>
+      <button type="button" data-act="open" data-target="calc">الحاسبة</button>
       <button type="button" data-act="open" data-target="explorer">الملفات</button>
     </div>
   </section>
 
-  <section>
+  <section class="panel" data-panel="more" hidden>
     <h2>الصوت</h2>
     <div class="grid g2">
       <button type="button" data-act="media" data-media="play_pause">تشغيل / إيقاف</button>
@@ -223,10 +233,7 @@ PHONE_UI = """<!DOCTYPE html>
       <button type="button" data-act="media" data-media="volume_up">صوت أعلى</button>
       <button type="button" data-act="media" data-media="volume_down">صوت أوطى</button>
     </div>
-  </section>
-
-  <section>
-    <h2>الكمبيوتر</h2>
+    <h2 style="margin-top:12px">الكمبيوتر</h2>
     <div class="grid g2">
       <button type="button" data-act="lock" class="danger">اقفل الكمبيوتر</button>
       <button type="button" id="testBtn">جرب الاتصال</button>
@@ -243,6 +250,7 @@ PHONE_UI = """<!DOCTYPE html>
   var STEP = STEP_MID;
   var GAIN = GAIN_MID;
   var MAX_SEND = 400;
+  var TAP_SLOP = 12;
 
   var live = document.getElementById("live");
   var gate = document.getElementById("gate");
@@ -252,6 +260,8 @@ PHONE_UI = """<!DOCTYPE html>
   var openIn = document.getElementById("openIn");
   var padEl = document.getElementById("pad");
   var ballEl = document.getElementById("ball");
+  var tabBtns = document.querySelectorAll("[data-tab]");
+  var panels = document.querySelectorAll("[data-panel]");
 
   function say(msg){
     live.textContent = "";
@@ -259,8 +269,8 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   function setOnline(on){
-    if(on){ statusEl.innerHTML = '<span class="dot on"></span>متصل'; }
-    else { statusEl.innerHTML = '<span class="dot"></span>مش متصل'; }
+    document.getElementById("dot").className = on ? "dot on" : "dot";
+    statusEl.textContent = on ? "متصل" : "مش متصل";
   }
 
   function showGate(msg){
@@ -277,6 +287,20 @@ PHONE_UI = """<!DOCTYPE html>
     gate.hidden = true;
     app.hidden = false;
     ping();
+  }
+
+  function showTab(name){
+    var i;
+    for(i = 0; i < tabBtns.length; i++){
+      var on = tabBtns[i].getAttribute("data-tab") === name;
+      tabBtns[i].className = on ? "tab on" : "tab";
+      tabBtns[i].setAttribute("aria-selected", on ? "true" : "false");
+      tabBtns[i].tabIndex = on ? 0 : -1;
+    }
+    for(i = 0; i < panels.length; i++){
+      panels[i].hidden = panels[i].getAttribute("data-panel") !== name;
+    }
+    try { localStorage.setItem("pcctl_tab", name); } catch(e){}
   }
 
   function post(payload, okMsg, quiet, onOk){
@@ -323,7 +347,6 @@ PHONE_UI = """<!DOCTYPE html>
   var padActive = false, padCX = 0, padCY = 0, padR = 0;
   var lastX = 0, lastY = 0, accX = 0, accY = 0, lastFlush = 0;
   var padFromX = 0, padFromY = 0, padMoved = false;
-  var TAP_SLOP = 12;
 
   function pointOf(ev){
     var t = ev.touches;
@@ -347,7 +370,7 @@ PHONE_UI = """<!DOCTYPE html>
     padMoved = false;
     padActive = true; accX = 0; accY = 0; lastFlush = 0;
     ballEl.className = "drag";
-    if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
+    if(navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
   }
 
   function padMove(ev){
@@ -361,7 +384,7 @@ PHONE_UI = """<!DOCTYPE html>
     accY += (p.y - lastY) * GAIN;
     lastX = p.x; lastY = p.y;
 
-    var lim = Math.max(10, padR - 52);
+    var lim = Math.max(8, padR - 40);
     var ox = p.x - padCX, oy = p.y - padCY;
     if(ox > lim){ ox = lim; } else if(ox < -lim){ ox = -lim; }
     if(oy > lim){ oy = lim; } else if(oy < -lim){ oy = -lim; }
@@ -409,6 +432,34 @@ PHONE_UI = """<!DOCTYPE html>
     window.addEventListener("mousemove", padMove);
     window.addEventListener("mouseup", padEnd);
   }
+
+  /* ---------------- no text selection, no long-press menu ---------------- */
+
+  function isField(el){
+    if(!el || !el.tagName){ return false; }
+    var t = el.tagName;
+    return t === "INPUT" || t === "TEXTAREA";
+  }
+
+  document.addEventListener("contextmenu", function(ev){
+    if(isField(ev.target)){ return; }
+    ev.preventDefault();
+  });
+
+  document.addEventListener("selectstart", function(ev){
+    if(isField(ev.target)){ return; }
+    ev.preventDefault();
+  });
+
+  document.addEventListener("dragstart", function(ev){ ev.preventDefault(); });
+
+  /* ---------------- tabs ---------------- */
+
+  document.addEventListener("click", function(ev){
+    var t = ev.target.closest ? ev.target.closest("[data-tab]") : null;
+    if(!t){ return; }
+    showTab(t.getAttribute("data-tab"));
+  });
 
   /* ---------------- buttons ---------------- */
 
@@ -506,6 +557,10 @@ PHONE_UI = """<!DOCTYPE html>
   });
 
   (function init(){
+    var saved = null;
+    try { saved = localStorage.getItem("pcctl_tab"); } catch(e){}
+    if(saved){ showTab(saved); }
+
     var q = null;
     try { q = new URLSearchParams(window.location.search); } catch(e){}
     var fromUrl = q ? q.get("pin") : null;
@@ -516,9 +571,9 @@ PHONE_UI = """<!DOCTYPE html>
       showApp();
       return;
     }
-    var saved = null;
-    try { saved = localStorage.getItem("pcctl_pin"); } catch(e){}
-    if(saved){ PIN = saved; showApp(); return; }
+    var pin = null;
+    try { pin = localStorage.getItem("pcctl_pin"); } catch(e){}
+    if(pin){ PIN = pin; showApp(); return; }
     showGate("");
   })();
 
