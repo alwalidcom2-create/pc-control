@@ -603,6 +603,7 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   function post(payload, okMsg, quiet, onOk){
+    if(!allowReq()){ return; }
     payload.pin = PIN;
     fetch("/api/do", {
       method: "POST",
@@ -707,9 +708,21 @@ PHONE_UI = """<!DOCTYPE html>
     }
   }
 
+  /* سقف صارم: 60 طلب في الثانية بالكتير من الصفحة كلها */
+  var reqStamps = [], REQ_MAX = 60;
+
+  function allowReq(){
+    var now = Date.now();
+    while(reqStamps.length && now - reqStamps[0] > 1000){ reqStamps.shift(); }
+    if(reqStamps.length >= REQ_MAX){ return false; }
+    reqStamps.push(now);
+    return true;
+  }
+
   function queueMove(){
     if(!vPos || sw <= 0 || sh <= 0){ return; }
     if(moveBusy){ moveDirty = true; return; }
+    if(!allowReq()){ moveDirty = true; return; }
     moveBusy = true;
     moveDirty = false;
     fetch("/api/do", {
@@ -858,6 +871,7 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   function refreshVolume(){
+    if(document.hidden){ return; }
     if(!PIN){ return; }
     fetch("/api/volume?pin=" + encodeURIComponent(PIN), {cache:"no-store"})
       .then(function(r){ return r.json(); })
@@ -876,7 +890,7 @@ PHONE_UI = """<!DOCTYPE html>
     stopVolPoll();
     if(!PIN){ return; }
     refreshVolume();
-    volPollT = window.setInterval(refreshVolume, 2000);
+    volPollT = window.setInterval(refreshVolume, 5000);
   }
 
   function stopVolPoll(){
@@ -1909,7 +1923,7 @@ PHONE_UI = """<!DOCTYPE html>
   })();
 
   window.setInterval(function(){
-    if(!app.hidden){ ping(); }
+    if(!app.hidden && !document.hidden){ ping(); }
   }, 8000);
 })();
 </script>
@@ -3588,6 +3602,31 @@ class App(object):
         self.fails = 0
         self.lock_until = 0.0
         self.lock = threading.Lock()
+        self.reqs_total = 0
+        self.req_stamps = []
+        self.open_conns = 0
+        self.stat_lock = threading.Lock()
+
+    def note_request(self):
+        now = time.time()
+        try:
+            with self.stat_lock:
+                self.reqs_total += 1
+                self.req_stamps.append(now)
+                if len(self.req_stamps) > 500:
+                    del self.req_stamps[:250]
+        except Exception:
+            pass
+
+    def rate(self):
+        now = time.time()
+        try:
+            with self.stat_lock:
+                self.req_stamps = [s for s in self.req_stamps if now - s <= 5.0]
+                count = len(self.req_stamps)
+        except Exception:
+            return 0.0
+        return count / 5.0 if count else 0.0
         self.tls_port = 0
 
     @property
@@ -3630,6 +3669,8 @@ class App(object):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # نقفل الاتصال الفاضي بعد 5 ثواني، فمفيش اتصالات بتتراكم
+    timeout = 5
     server_version = "PCControl/" + VERSION
 
     def log_message(self, fmt, *args):
@@ -3653,6 +3694,10 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(obj, ensure_ascii=False))
 
     def do_GET(self):
+        try:
+            self.server.app.note_request()
+        except Exception:
+            pass
         parts = urlsplit(self.path)
         path = parts.path
         app = self.server.app
@@ -3720,6 +3765,10 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "مش موجود"})
 
     def do_POST(self):
+        try:
+            self.server.app.note_request()
+        except Exception:
+            pass
         parts = urlsplit(self.path)
         if parts.path != "/api/do":
             self._json(404, {"ok": False, "error": "مش موجود"})
@@ -3825,6 +3874,22 @@ class ControlServer(ThreadingHTTPServer):
     def __init__(self, address, handler, app):
         self.app = app
         ThreadingHTTPServer.__init__(self, address, handler)
+
+    def process_request(self, request, client_address):
+        try:
+            self.app.open_conns += 1
+        except Exception:
+            pass
+        return ThreadingHTTPServer.process_request(self, request, client_address)
+
+    def shutdown_request(self, request):
+        try:
+            self.app.open_conns -= 1
+            if self.app.open_conns < 0:
+                self.app.open_conns = 0
+        except Exception:
+            pass
+        return ThreadingHTTPServer.shutdown_request(self, request)
 
 
 def make_server(port, app):
@@ -3982,6 +4047,26 @@ def run_window(app, pc):
               activebackground="#124a2d", activeforeground="#fff",
               relief="flat", bd=0, padx=12, pady=6,
               command=auto_click).pack(side="right", padx=4)
+
+    stat_var = tk.StringVar(value="طلبات/ثانية: 0.0   اتصالات مفتوحة: 0")
+    tk.Label(root, textvariable=stat_var, font=("Consolas", 10), bg="#0b0b0d",
+             fg="#7dd3fc").pack(pady=(8, 0))
+
+    def stat_tick():
+        try:
+            stat_var.set("طلبات/ثانية: %.1f   اتصالات مفتوحة: %d   إجمالي: %d"
+                         % (app.rate(), app.open_conns, app.reqs_total))
+        except Exception:
+            pass
+        try:
+            root.after(1000, stat_tick)
+        except Exception:
+            pass
+
+    try:
+        root.after(800, stat_tick)
+    except Exception:
+        pass
 
     tk.Label(root, text="الرقم السري", font=mid, bg="#0b0b0d", fg="#a1a1aa").pack(pady=(14, 0))
     pin_var = tk.StringVar(value=app.pin)
