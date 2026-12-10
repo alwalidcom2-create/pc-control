@@ -612,7 +612,51 @@ def setup_console():
 
 _speech_lock = threading.Lock()
 _speech_proc = [None]
-SPEECH_ON = [True]
+SPEECH_ON = [False]          # مكتوم افتراضياً
+SETTINGS = {}
+
+
+def settings_path():
+    here = os.path.dirname(os.path.abspath(__file__))
+    local = os.path.join(here, "settings.json")
+    try:
+        with open(local, "a", encoding="utf-8"):
+            pass
+        return local
+    except OSError:
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        folder = os.path.join(base, "PCCapture")
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError:
+            return local
+        return os.path.join(folder, "settings.json")
+
+
+def load_settings():
+    try:
+        with open(settings_path(), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict):
+            return data
+    except Exception:
+        pass
+    return {}
+
+
+def save_settings():
+    try:
+        with open(settings_path(), "w", encoding="utf-8") as fh:
+            json.dump(SETTINGS, fh)
+    except Exception:
+        pass
+
+
+def set_speech(on, remember=True):
+    SPEECH_ON[0] = bool(on)
+    if remember:
+        SETTINGS["speech"] = SPEECH_ON[0]
+        save_settings()
 
 _SPEAK_PS = (
     "Add-Type -AssemblyName System.Speech;"
@@ -1223,7 +1267,6 @@ def run_window(app, pc):
             root.clipboard_append(app.url_with_pin)
             root.update()
             status_var.set("اللينك اتنسخ")
-            speak("اللينك اتنسخ", "Link copied")
         except Exception:
             pass
 
@@ -1235,6 +1278,24 @@ def run_window(app, pc):
     tk.Button(buttons, text="انسخ اللينك", font=mid, command=copy_link,
               bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
               relief="flat", padx=18, pady=12).pack(side="right", padx=8)
+
+    speech_btn = tk.Button(buttons, font=mid, bg="#1f1f27", fg="#f4f4f5",
+                           activebackground="#3b3b46", relief="flat",
+                           padx=18, pady=12)
+    speech_btn.pack(side="right", padx=8)
+
+    def paint_speech():
+        speech_btn.configure(
+            text="الصوت مقفول" if not SPEECH_ON[0] else "الصوت شغال")
+
+    def toggle_speech():
+        set_speech(not SPEECH_ON[0])
+        paint_speech()
+        if SPEECH_ON[0]:
+            speak("الصوت شغال", "Sound on")
+
+    speech_btn.configure(command=toggle_speech)
+    paint_speech()
 
     status_var = tk.StringVar(value="مستني الفون...")
     tk.Label(root, textvariable=status_var, font=mid,
@@ -1285,14 +1346,22 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=8765, help="البورت (افتراضي 8765)")
     parser.add_argument("--pin", default=None, help="رقم سري ثابت بدل العشوائي")
     parser.add_argument("--no-ui", action="store_true", help="من غير نافذة")
-    parser.add_argument("--no-speech", action="store_true", help="من غير كلام بصوت")
+    parser.add_argument("--no-speech", action="store_true",
+                        help="مكتوم (ده الافتراضي)")
+    parser.add_argument("--speech", action="store_true",
+                        help="شغّل الصوت في التشغيل ده من غير ما تفتكره")
     parser.add_argument("--fix-firewall", action="store_true",
                         help="يضيف قاعدة في جدار الحماية عشان الفون يوصل (مرة واحدة)")
     args = parser.parse_args(argv)
 
     setup_console()
+    global SETTINGS
+    SETTINGS = load_settings()
+    SPEECH_ON[0] = bool(SETTINGS.get("speech", False))
     if args.no_speech:
         SPEECH_ON[0] = False
+    if args.speech:
+        SPEECH_ON[0] = True
 
     if args.fix_firewall:
         add_firewall_rule(args.port)
