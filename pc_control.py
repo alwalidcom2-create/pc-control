@@ -191,6 +191,20 @@ PHONE_UI = """<!DOCTYPE html>
   body.kbpage .bar,body.kbpage .tabs{display:none}
   body.kbpage .stage{flex:1}
 
+  /* ---------- keyboard top row (media / power) ---------- */
+  .kbar{flex:0 0 42px;display:flex;gap:5px;padding:0 1px}
+  .kbar button{flex:1 1 0;min-width:0;display:flex;align-items:center;
+    justify-content:center;padding:0;border-radius:11px;
+    background:linear-gradient(#c2740b,#7c3f08);border:1px solid #f0a531;
+    color:#ffeccd;transition:transform .07s}
+  .kbar button svg{width:23px;height:23px;display:block}
+  .kbar button.pressed{transform:scale(.93)}
+  .kbar button.warn{background:linear-gradient(#c02626,#6d1414);
+    border-color:#ef4444;color:#ffdede}
+  .kbar button.on{background:linear-gradient(#facc15,#d97706);
+    border-color:#fff;color:#1b1204;
+    box-shadow:0 0 0 3px rgba(250,204,21,.4)}
+
   /* ---------- voice page ---------- */
   .vwrap{flex:1;min-height:0;display:flex;flex-direction:column;
     align-items:center;gap:8px}
@@ -207,10 +221,10 @@ PHONE_UI = """<!DOCTYPE html>
   .vact{flex:0 0 auto;min-height:22px;font-size:13px;color:var(--muted);
     text-align:center}
   .vlist{flex:1;min-height:0;width:100%;display:grid;
-    grid-template-columns:1fr 1fr;gap:5px;align-content:start;
-    font-size:12px;color:#9a9aa5;text-align:center}
-  .vlist span{background:#101016;border:1px solid #1c1c26;border-radius:9px;
-    padding:7px 3px}
+    grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:7px;
+    font-size:16px;color:#cfe9ff;text-align:center}
+  .vlist span{display:flex;align-items:center;justify-content:center;
+    background:#101016;border:1px solid #1c1c26;border-radius:14px;padding:6px}
 
   /* ---------- more page ---------- */
   .pwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
@@ -314,6 +328,20 @@ PHONE_UI = """<!DOCTYPE html>
 
     <section class="page" data-panel="keys" hidden>
       <div class="kbdrot" id="kbdrot">
+        <div class="kbar" id="kbar">
+          <button type="button" class="kico" data-kb="browser" aria-label="المتصفح"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z"/></svg></button>
+          <button type="button" class="kico" data-kb="home" aria-label="الملفات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.5 10.4V20h11v-9.6"/></svg></button>
+          <button type="button" class="kico" data-kb="player" aria-label="مشغل الميديا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.3l5.2 2.7-5.2 2.7z" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" class="kico" data-kb="rew" aria-label="لورا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6.5 4.5 12l7 5.5z" fill="currentColor" stroke="none"/><path d="M20.5 6.5 13.5 12l7 5.5z" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" class="kico" data-kb="prev" aria-label="اللي قبله"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5v14"/><path d="M19.5 5.6 8.6 12l10.9 6.4z" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" class="kico" data-kb="next" aria-label="اللي بعده"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 5v14"/><path d="M4.5 5.6 15.4 12 4.5 18.4z" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" class="kico" data-kb="ff" aria-label="لقدام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5 10.5 12l-7 5.5z" fill="currentColor" stroke="none"/><path d="M12.5 6.5 19.5 12l-7 5.5z" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" class="kico" data-kb="volup" aria-label="الصوت أعلى"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6L13 19V5L7.6 9.5z" fill="currentColor" stroke="none"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6"/><path d="M19.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg></button>
+          <button type="button" class="kico" data-kb="voldown" aria-label="الصوت أوطى"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6L13 19V5L7.6 9.5z" fill="currentColor" stroke="none"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6"/></svg></button>
+          <button type="button" class="kico" data-power="sleep" data-base="kico" aria-label="سكون"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg></button>
+          <button type="button" class="kico warn" data-power="restart" data-base="kico warn" aria-label="إعادة تشغيل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5V9h-5.5"/></svg></button>
+          <button type="button" class="kico warn" data-power="shutdown" data-base="kico warn" aria-label="إيقاف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v8.5"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></svg></button>
+        </div>
         <div class="kbdbar">
           <button type="button" class="lang on" id="langAR">عربي</button>
           <button type="button" class="lang" id="langEN">EN</button>
@@ -851,6 +879,18 @@ PHONE_UI = """<!DOCTYPE html>
 
   var DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
 
+  /* Arabic letter -> the latin key in the same physical spot on an Arabic
+     keyboard, so Ctrl+<arabic letter> becomes the real Windows shortcut. */
+  var AR2LAT = {"ض":"q","ص":"w","ث":"e","ق":"r","ف":"t",
+    "غ":"y","ع":"u","ه":"i","خ":"o","ح":"p",
+    "ج":"[","د":"]","ش":"a","س":"s","ي":"d",
+    "ب":"f","ل":"g","ا":"h","ت":"j","ن":"k",
+    "م":"l","ك":";","ط":"'","ئ":"z","ء":"x",
+    "ؤ":"c","ر":"v","ى":"n","ة":"m","و":",",
+    "ز":".","ظ":"/"};
+
+  var SYMKEYS = "`-=[]" + String.fromCharCode(92) + ";',./";
+
   var EN_ROWS = [
     ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"],
     ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";", "'"],
@@ -880,102 +920,95 @@ PHONE_UI = """<!DOCTYPE html>
     return mk(label, {layer: to, w: w || 1.4, cls: "sp wide"});
   }
 
-  function letterRows(which){
-    var letters = (which === "ar") ? AR_ROWS : EN_ROWS;
+  var DIGITS_ROW = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
+
+  function mainRows(which){
+    var L = (which === "ar") ? AR_ROWS : EN_ROWS;
     var rows = [], r = [], i;
 
-    r = [];
-    for(i = 0; i < letters[0].length; i++){ r.push(letterKey(letters[0][i])); }
-    r.push(mk("⌫", {k: "backspace", w: 1.6, cls: "sp", hold: true}));
-    rows.push(r);
-
-    r = [];
-    for(i = 0; i < letters[1].length; i++){ r.push(letterKey(letters[1][i])); }
-    rows.push(r);
-
-    r = [mk("Shift", {m: "shift", w: 1.8, cls: "sp"})];
-    for(i = 0; i < letters[2].length; i++){ r.push(letterKey(letters[2][i])); }
-    r.push(mk("Enter", {k: "enter", w: 2, cls: "sp"}));
-    rows.push(r);
-
-    r = [layerKey("123", "num", 1.6),
-         layerKey(which === "ar" ? "EN" : "عربي", which === "ar" ? "en" : "ar", 1.6),
-         mk("مسافة", {c: " ", w: 6.5, cls: "sp", hold: true}),
-         layerKey("أزرار", "pc", 1.8)];
-    rows.push(r);
-
-    return rows;
-  }
-
-  function numRows(){
-    var rows = [], r = [], i;
-    var d1 = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-    var d2 = ["-", "/", ":", ";", "(", ")", "[", "]", "@", "&"];
-    var d3 = [".", ",", "?", "!", "%", "*", "+", "=", "#", "~"];
-
-    r = [];
-    for(i = 0; i < d1.length; i++){ r.push(letterKey(d1[i])); }
-    rows.push(r);
-
-    r = [];
-    for(i = 0; i < d2.length; i++){ r.push(letterKey(d2[i])); }
-    rows.push(r);
-
-    r = [mk("Shift", {m: "shift", w: 1.8, cls: "sp"})];
-    for(i = 0; i < d3.length; i++){ r.push(letterKey(d3[i])); }
-    r.push(mk("⌫", {k: "backspace", w: 1.6, cls: "sp", hold: true}));
-    rows.push(r);
-
-    r = [layerKey("حروف", "ar", 1.6),
-         layerKey("أزرار", "pc", 1.6),
-         mk("مسافة", {c: " ", w: 6.5, cls: "sp", hold: true}),
-         mk("Enter", {k: "enter", w: 2, cls: "sp"})];
-    rows.push(r);
-
-    return rows;
-  }
-
-  function pcRows(){
-    var rows = [], r = [], i;
-
-    r = [mk("Esc", {k: "esc", w: 1.5, cls: "sp"})];
+    r = [mk("Esc", {k: "esc", w: 1.6, cls: "sp"})];
     for(i = 1; i <= 12; i++){ r.push(mk("F" + i, {k: "f" + i, w: 1, cls: "sp"})); }
-    r.push(mk("PrtSc", {k: "printscreen", w: 1.5, cls: "sp"}));
+    r.push(mk("PrtSc", {k: "printscreen", w: 1.7, cls: "sp"}));
     rows.push(r);
 
-    r = [mk("Tab", {k: "tab", w: 1.6, cls: "sp", hold: true}),
-         mk("Ins", {k: "insert", w: 1.3, cls: "sp"}),
+    r = [mk("`", {c: "`", sc: "~", cls: "sp"})];
+    for(i = 0; i < DIGITS_ROW.length; i++){ r.push(letterKey(DIGITS_ROW[i])); }
+    r.push(mk("⌫", {k: "backspace", w: 1.9, cls: "sp", hold: true}));
+    rows.push(r);
+
+    r = [mk("Tab", {k: "tab", w: 1.7, cls: "sp", hold: true})];
+    for(i = 0; i < L[0].length; i++){ r.push(letterKey(L[0][i])); }
+    if(which !== "ar"){
+      var bs = String.fromCharCode(92);
+      r.push(mk(bs, {c: bs, sc: "|"}));
+    }
+    rows.push(r);
+
+    r = [mk("Caps", {k: "capslock", w: 1.9, cls: "sp"})];
+    for(i = 0; i < L[1].length; i++){ r.push(letterKey(L[1][i])); }
+    r.push(mk("Enter", {k: "enter", w: 2.3, cls: "sp"}));
+    rows.push(r);
+
+    r = [mk("Shift", {m: "shift", w: 2.3, cls: "sp"})];
+    for(i = 0; i < L[2].length; i++){ r.push(letterKey(L[2][i])); }
+    r.push(mk("Shift", {m: "shift", w: 2.3, cls: "sp"}));
+    rows.push(r);
+
+    r = [mk("Ctrl", {m: "ctrl", w: 1.7, cls: "sp"}),
+         mk("⊞", {m: "win", w: 1.3, cls: "sp"}),
+         mk("Alt", {m: "alt", w: 1.5, cls: "sp"}),
+         mk("مسافة", {c: " ", w: 7, cls: "sp", hold: true}),
+         mk("Alt", {m: "alt", w: 1.5, cls: "sp"}),
+         mk("Ctrl", {m: "ctrl", w: 1.7, cls: "sp"}),
+         mk("←", {k: "left", w: 1.2, cls: "sp", hold: true}),
+         mk("↑", {k: "up", w: 1.2, cls: "sp", hold: true}),
+         mk("↓", {k: "down", w: 1.2, cls: "sp", hold: true}),
+         mk("→", {k: "right", w: 1.2, cls: "sp", hold: true})];
+    rows.push(r);
+
+    r = [mk("Ins", {k: "insert", w: 1.3, cls: "sp"}),
          mk("Home", {k: "home", w: 1.5, cls: "sp"}),
          mk("PgUp", {k: "pageup", w: 1.5, cls: "sp", hold: true}),
          mk("PgDn", {k: "pagedown", w: 1.5, cls: "sp", hold: true}),
          mk("End", {k: "end", w: 1.3, cls: "sp"}),
          mk("Del", {k: "delete", w: 1.3, cls: "sp", hold: true}),
-         mk("⌫", {k: "backspace", w: 1.6, cls: "sp", hold: true})];
+         layerKey("123", "sym", 1.8)];
     rows.push(r);
 
-    r = [mk("Caps", {k: "capslock", w: 1.6, cls: "sp"}),
-         mk("Ctrl", {m: "ctrl", w: 1.5, cls: "sp"}),
-         mk("Alt", {m: "alt", w: 1.4, cls: "sp"}),
-         mk("⊞", {m: "win", w: 1.3, cls: "sp"}),
-         mk("←", {k: "left", w: 1.3, cls: "sp", hold: true}),
-         mk("↑", {k: "up", w: 1.3, cls: "sp", hold: true}),
-         mk("↓", {k: "down", w: 1.3, cls: "sp", hold: true}),
-         mk("→", {k: "right", w: 1.3, cls: "sp", hold: true})];
+    return rows;
+  }
+
+  function symRows(){
+    var rows = [], r = [], i;
+    var s1 = ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")"];
+    var s2 = ["-", "_", "=", "+", "[", "]", "{", "}", ";", ":"];
+    var s3 = [",", ".", "/", "?", "<", ">", "'",
+              String.fromCharCode(34), "|", "~"];
+
+    r = [];
+    for(i = 0; i < s1.length; i++){ r.push(letterKey(s1[i])); }
     rows.push(r);
 
-    r = [layerKey("حروف", "ar", 1.7),
-         layerKey("123", "num", 1.4),
-         mk("مسافة", {c: " ", w: 6, cls: "sp", hold: true}),
-         mk("Enter", {k: "enter", w: 2.1, cls: "sp"})];
+    r = [];
+    for(i = 0; i < s2.length; i++){ r.push(letterKey(s2[i])); }
+    rows.push(r);
+
+    r = [mk("Shift", {m: "shift", w: 1.9, cls: "sp"})];
+    for(i = 0; i < s3.length; i++){ r.push(letterKey(s3[i])); }
+    r.push(mk("⌫", {k: "backspace", w: 1.9, cls: "sp", hold: true}));
+    rows.push(r);
+
+    r = [layerKey("حروف", "ar", 2.2),
+         mk("مسافة", {c: " ", w: 7, cls: "sp", hold: true}),
+         mk("Enter", {k: "enter", w: 2.2, cls: "sp"})];
     rows.push(r);
 
     return rows;
   }
 
   function rowsFor(which){
-    if(which === "pc"){ return pcRows(); }
-    if(which === "num"){ return numRows(); }
-    return letterRows(which);
+    if(which === "sym"){ return symRows(); }
+    return mainRows(which);
   }
 
   var bubbleT = null;
@@ -1000,6 +1033,15 @@ PHONE_UI = """<!DOCTYPE html>
       else if(t === "⊞"){ on = mods.win; }
       el.className = "key sp mod" + (on ? " on" : "");
       el.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    var hint = document.getElementById("kbdhint");
+    if(hint){
+      var list = [];
+      if(mods.ctrl){ list.push("Ctrl"); }
+      if(mods.shift){ list.push("Shift"); }
+      if(mods.alt){ list.push("Alt"); }
+      if(mods.win){ list.push("Win"); }
+      hint.textContent = list.length ? ("شغال: " + list.join(" + ")) : "";
     }
   }
 
@@ -1033,11 +1075,17 @@ PHONE_UI = """<!DOCTYPE html>
       }
       shown = ch;
       var onlyShift = (list.length === 1 && list[0] === "shift");
-      if(list.length && !onlyShift && ch.length === 1 &&
-         ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") ||
-          (ch >= "0" && ch <= "9"))){
-        post({cmd: "combo", combo: list.join("+") + "+" + ch.toLowerCase()}, "", true);
-      } else {
+      var sent = false;
+      if(list.length && !onlyShift && ch.length === 1){
+        var base = AR2LAT[ch] || ch;
+        var low = base.toLowerCase();
+        if((low >= "a" && low <= "z") || (low >= "0" && low <= "9") ||
+           SYMKEYS.indexOf(base) >= 0){
+          post({cmd: "combo", combo: list.join("+") + "+" + low}, "", true);
+          sent = true;
+        }
+      }
+      if(!sent){
         post({cmd: "type", text: ch}, "", true);
       }
     } else if(d.k){
@@ -1095,6 +1143,66 @@ PHONE_UI = """<!DOCTYPE html>
     return el;
   }
 
+  var KBACTS = {
+    browser: {cmd: "open", target: "https://www.google.com", msg: "بفتح المتصفح"},
+    home: {cmd: "open", target: "shell:MyComputerFolder", msg: "بفتح الملفات"},
+    player: {cmd: "open", target: "player", msg: "بفتح المشغل"},
+    volup: {cmd: "media", media: "volume_up", msg: "الصوت أعلى", hold: true},
+    voldown: {cmd: "media", media: "volume_down", msg: "الصوت أوطى", hold: true},
+    prev: {cmd: "media", media: "prev", msg: "اللي قبله"},
+    next: {cmd: "media", media: "next", msg: "اللي بعده"},
+    rew: {cmd: "combo", combo: "ctrl+shift+left", msg: "لورا", hold: true},
+    ff: {cmd: "combo", combo: "ctrl+shift+right", msg: "لقدام", hold: true}
+  };
+
+  function bindKbar(){
+    var bar = document.getElementById("kbar");
+    if(!bar){ return; }
+    var list = bar.querySelectorAll("[data-kb]");
+    for(var i = 0; i < list.length; i++){
+      (function(el){
+        var d = KBACTS[el.getAttribute("data-kb")];
+        if(!d){ return; }
+        var wait = null, rep = null;
+
+        function fire(quiet){
+          var p = {cmd: d.cmd};
+          if(d.target){ p.target = d.target; }
+          if(d.media){ p.media = d.media; }
+          if(d.combo){ p.combo = d.combo; }
+          post(p, d.msg, quiet);
+        }
+
+        function down(ev){
+          if(ev.cancelable){ ev.preventDefault(); }
+          if(el.className.indexOf("pressed") < 0){ el.className += " pressed"; }
+          fire(false);
+          if(d.hold){
+            wait = window.setTimeout(function(){
+              rep = window.setInterval(function(){ fire(true); }, 170);
+            }, 430);
+          }
+        }
+
+        function up(){
+          if(wait){ window.clearTimeout(wait); wait = null; }
+          if(rep){ window.clearInterval(rep); rep = null; }
+          el.className = el.className.replace(" pressed", "");
+        }
+
+        if(TOUCH){
+          el.addEventListener("touchstart", down, {passive:false});
+          el.addEventListener("touchend", up);
+          el.addEventListener("touchcancel", up);
+        } else {
+          el.addEventListener("mousedown", down);
+          el.addEventListener("mouseup", up);
+          el.addEventListener("mouseleave", up);
+        }
+      })(list[i]);
+    }
+  }
+
   function renderKbd(){
     kbdEl.innerHTML = "";
     var rows = rowsFor(LAYER);
@@ -1120,8 +1228,7 @@ PHONE_UI = """<!DOCTYPE html>
     renderKbd();
     if(quiet){ return; }
     say(which === "ar" ? "كيبورد عربي" :
-        (which === "en" ? "كيبورد انجليزي" :
-         (which === "num" ? "أرقام ورموز" : "أزرار الكمبيوتر")));
+        (which === "en" ? "كيبورد انجليزي" : "رموز"));
   }
 
   function setLang(which){ setLayer(which); }
@@ -1406,6 +1513,7 @@ PHONE_UI = """<!DOCTYPE html>
 
     paintVol();
     renderKbd();
+    bindKbar();
 
     var saved = null;
     try { saved = localStorage.getItem("pcctl_tab"); } catch(e){}
@@ -1608,6 +1716,10 @@ for _c in "abcdefghijklmnopqrstuvwxyz":
     VK[_c] = ord(_c.upper())
 for _d in "0123456789":
     VK[_d] = ord(_d)
+_OEM = {"`": 0xC0, "-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD,
+        ";": 0xBA, "'": 0xDE, ",": 0xBC, ".": 0xBE, "/": 0xBF,
+        "\\": 0xDC}
+VK.update(_OEM)
 
 EXTENDED_KEYS = {0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB2, 0xB3, 0x25, 0x26, 0x27, 0x28,
                  0x24, 0x23, 0x21, 0x22, 0x2D, 0x2E}
@@ -1895,6 +2007,19 @@ class WindowsPC(object):
         if not target:
             raise ActionError("مفيش حاجة مكتوبة")
         low = target.lower()
+        if low in ("player", "media_player"):
+            # مشغل الميديا الافتراضي: Media Player الجديد، وبعده القديم، وبعده مجلد الموسيقى
+            last = None
+            for t in ("mswindowsmusic:", "wmplayer.exe", "shell:MusicLibrary"):
+                try:
+                    os.startfile(t)
+                    return
+                except Exception as exc:
+                    last = exc
+            raise ActionError("مش لاقي مشغل ميديا (%s)" % last)
+        if low == "browser":
+            target = "https://www.google.com"
+            low = target.lower()
         try:
             looks_like_path = (
                 low.startswith(("http://", "https://", "www.", "ms-settings:",
