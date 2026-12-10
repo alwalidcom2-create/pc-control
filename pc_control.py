@@ -971,6 +971,8 @@ PHONE_UI = """<!DOCTYPE html>
     else if(_sq === "high"){ scW = 1280; scFps = 28; }
   } catch(e){}
 
+  var scLastFrame = 0, scRestartAt = 0;
+
   function onWsMessage(ev){
     if(typeof ev.data === "string"){ return; }
     var buf = ev.data;
@@ -988,6 +990,7 @@ PHONE_UI = """<!DOCTYPE html>
         scImg.src = url;
       }
       scCount++;
+      scLastFrame = Date.now();
     }
   }
 
@@ -1020,10 +1023,49 @@ PHONE_UI = """<!DOCTYPE html>
     wsFramesReady = false;
   }
 
+
+  /* الصورة بتقف لو الاتصال مات والسوكت فضل مفتوح، أو لو كروم قطع
+     الاتصالات لما الفون خرج من الصفحة. بنعيد التشغيل لوحدنا. */
+  function scRestart(){
+    scRestartAt = Date.now();
+    scLastFrame = Date.now();
+    try { framesClose(); } catch(e){}
+    framesConnect();
+    if(wsReady){ wsSendText({t: "screen", on: true, w: scW, fps: scFps}); }
+    else { try { wsConnect(); } catch(e){} }
+  }
+
+  function scWatchdog(){
+    if(!scOn || !PIN){ return; }
+    var now = Date.now();
+    if(!scLastFrame){ scLastFrame = now; return; }
+    if(now - scLastFrame < 3000){ return; }
+    if(now - scRestartAt < 4000){ return; }
+    scRestart();
+    if(scFpsEl){ scFpsEl.textContent = "بعيد التشغيل"; }
+  }
+  window.setInterval(scWatchdog, 1500);
+
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden){ return; }
+    if(!wsReady){ try { wsConnect(); } catch(e){} }
+    if(scOn){ scRestart(); }
+  });
+  window.addEventListener("pageshow", function(){
+    if(!wsReady){ try { wsConnect(); } catch(e){} }
+    if(scOn){ scRestart(); }
+  });
+  window.addEventListener("online", function(){
+    if(!wsReady){ try { wsConnect(); } catch(e){} }
+    if(scOn){ scRestart(); }
+  });
+
   function screenStart(){
     if(!PIN){ return; }
     if(!wsReady){ wsConnect(); }
     scOn = true;
+    scLastFrame = Date.now();
+    scRestartAt = 0;
     framesConnect();
     if(wsFramesReady){
       wsFrames.send(JSON.stringify({t: "screen", on: true, w: scW, fps: scFps}));
@@ -1052,28 +1094,83 @@ PHONE_UI = """<!DOCTYPE html>
     scImg.style.transform = "translate(" + scTx + "px," + scTy + "px) scale(" + scZoom + ")";
   }
 
+  /* ---------- الحساب مع دوران الشاشة ----------
+     الصفحة كلها بتتدوّر 90 درجة على الفون الطولي، فإحداثيات اللمس على
+     الشاشة مش هي إحداثيات الصفحة. بنشيل الدوران الأول، وبعد كده نحسب. */
+
+  function offsetIn(el, root){
+    var x = 0, y = 0, n = el;
+    while(n && n !== root){
+      x += n.offsetLeft || 0;
+      y += n.offsetTop || 0;
+      n = n.offsetParent;
+    }
+    return {x: x, y: y};
+  }
+
+  function appMatrix(){
+    var app = document.getElementById("app");
+    if(!app){ return {a: 1, b: 0, c: 0, d: 1, e: 0, f: 0}; }
+    var tr = "";
+    try { tr = window.getComputedStyle(app).transform || ""; } catch(err){}
+    var at = tr.indexOf("matrix(");
+    if(at < 0 || tr.charAt(tr.length - 1) !== ")"){ return {a: 1, b: 0, c: 0, d: 1, e: 0, f: 0}; }
+    var v = tr.slice(at + 7, tr.length - 1).split(",");
+    var o = {a: parseFloat(v[0]), b: parseFloat(v[1]), c: parseFloat(v[2]),
+             d: parseFloat(v[3]), e: parseFloat(v[4] || 0),
+             f: parseFloat(v[5] || 0)};
+    if(isNaN(o.a) || isNaN(o.b) || isNaN(o.c) || isNaN(o.d)){
+      return {a: 1, b: 0, c: 0, d: 1, e: 0, f: 0};
+    }
+    return o;
+  }
+
+  /* نقطة على شاشة الفون -> إحداثيات جوّه الصفحة بعد ما نشيل الدوران */
+  function scLocal(cx, cy){
+    var m = appMatrix();
+    var det = m.a * m.d - m.b * m.c;
+    if(!det){ return {x: cx, y: cy}; }
+    var px = cx - m.e, py = cy - m.f;
+    return {x: (m.d * px - m.c * py) / det,
+            y: (-m.b * px + m.a * py) / det};
+  }
+
+  /* حركة الإصبع على الشاشة -> حركة في اتجاه الصورة نفسها */
+  function scDelta(dx, dy){
+    var m = appMatrix();
+    var det = m.a * m.d - m.b * m.c;
+    if(!det){ return {x: dx, y: dy}; }
+    return {x: (m.d * dx - m.c * dy) / det,
+            y: (-m.b * dx + m.a * dy) / det};
+  }
+
   function scBox(){
-    var r = scImg.getBoundingClientRect();
-    return {left: r.left, top: r.top, w: r.width / scZoom, h: r.height / scZoom};
+    if(!scImg){ return {left: 0, top: 0, w: 1, h: 1}; }
+    var o = offsetIn(scImg, document.getElementById("app"));
+    var w = scImg.offsetWidth || 1, h = scImg.offsetHeight || 1;
+    return {left: o.x + scTx, top: o.y + scTy, w: w * scZoom, h: h * scZoom};
   }
 
   function scClampPan(){
-    var b = scBox();
-    var minX = b.w - b.w * scZoom, minY = b.h - b.h * scZoom;
+    if(!scImg){ return; }
+    var w = scImg.offsetWidth || 1, h = scImg.offsetHeight || 1;
+    var minX = w - w * scZoom, minY = h - h * scZoom;
     if(scTx > 0){ scTx = 0; } else if(scTx < minX){ scTx = minX; }
     if(scTy > 0){ scTy = 0; } else if(scTy < minY){ scTy = minY; }
   }
 
-  /* نقطة اللمس -> إحداثيات الصورة 0..1 (بتشتغل مع التكبير) */
+  /* نقطة اللمس -> إحداثيات الصورة 0..1 (بتشتغل مع التكبير والدوران) */
   function scPoint(cx, cy){
+    if(!scImg){ return null; }
     var b = scBox();
-    var ox = (cx - b.left) / scZoom, oy = (cy - b.top) / scZoom;
+    var p = scLocal(cx, cy);
     var nw = scImg.naturalWidth || b.w, nh = scImg.naturalHeight || b.h;
     if(!b.w || !b.h || !nw || !nh){ return null; }
     var k = Math.min(b.w / nw, b.h / nh);
     var dw = nw * k, dh = nh * k;
-    var offX = (b.w - dw) / 2, offY = (b.h - dh) / 2;
-    var x = (ox - offX) / dw, y = (oy - offY) / dh;
+    var offX = b.left + (b.w - dw) / 2;
+    var offY = b.top + (b.h - dh) / 2;
+    var x = (p.x - offX) / dw, y = (p.y - offY) / dh;
     if(x < 0){ x = 0; } else if(x > 1){ x = 1; }
     if(y < 0){ y = 0; } else if(y > 1){ y = 1; }
     return {x: x, y: y};
@@ -1100,8 +1197,9 @@ PHONE_UI = """<!DOCTYPE html>
   function scPinchStart(ev){
     if(!ev.touches || ev.touches.length < 2){ return; }
     var a = ev.touches[0], b = ev.touches[1];
+    var mp = scLocal((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
     scPinch = {d: scDist(a, b), z: scZoom, tx: scTx, ty: scTy,
-               mx: (a.clientX + b.clientX) / 2, my: (a.clientY + b.clientY) / 2,
+               mx: mp.x, my: mp.y,
                left: scBox().left, top: scBox().top};
     scTap = null; scMoved = true;
   }
@@ -1111,7 +1209,8 @@ PHONE_UI = """<!DOCTYPE html>
     if(!scPinch){ return; }
     var a = ev.touches[0], b = ev.touches[1];
     var d = scDist(a, b);
-    var mx = (a.clientX + b.clientX) / 2, my = (a.clientY + b.clientY) / 2;
+    var mp = scLocal((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    var mx = mp.x, my = mp.y;
     var z = scPinch.z * (d / scPinch.d);
     if(z < 1){ z = 1; } else if(z > 6){ z = 6; }
     /* النقطة اللي بين الصوابع تفضل ثابتة */
@@ -1149,13 +1248,9 @@ PHONE_UI = """<!DOCTYPE html>
       var t = ev.touches[0];
       if(scZoom > 1.01){
         if(scLast){
-          var a = scPoint(scLast.x, scLast.y);
-          var bpt = scPoint(t.clientX, t.clientY);
-          var bb = scBox();
-          if(a && bpt){
-            scTx += (bpt.x - a.x) * bb.w * scZoom;
-            scTy += (bpt.y - a.y) * bb.h * scZoom;
-          }
+          var dd = scDelta(t.clientX - scLast.x, t.clientY - scLast.y);
+          scTx += dd.x;
+          scTy += dd.y;
           scLast = {x: t.clientX, y: t.clientY};
           scClampPan(); scApply();
         }
@@ -5313,41 +5408,77 @@ class WSServer(threading.Thread):
                                 fps = 1
                             if fps > 30:
                                 fps = 30
+                            old = getattr(self, "_own", None)
+                            if old is not None:
+                                try:
+                                    old.set()
+                                except Exception:
+                                    pass
+                            own = threading.Event()
+                            self._own = own
                             threading.Thread(target=self.stream,
-                                             args=(ws, width, fps, stop),
+                                             args=(ws, width, fps, stop, own),
                                              daemon=True).start()
                         else:
                             stop.set()
+                            old = getattr(self, "_own", None)
+                            if old is not None:
+                                try:
+                                    old.set()
+                                except Exception:
+                                    pass
         finally:
             stop.set()
 
-    def stream(self, ws, width, fps, stop):
+    def stream(self, ws, width, fps, stop, own=None):
         gap = 1.0 / fps
         qual = 52 if int(width) >= 1080 else 55
         n = 0
         tot = 0.0
+        fails = 0
         said_fallback = False
+
+        def dead():
+            return stop.is_set() or (own is not None and own.is_set())
+
         DIAG.add("SCR", "start w=%d fps=%.0f q=%d" % (int(width), fps, qual))
-        while not stop.is_set():
+        while not dead():
             t0 = time.time()
+            png = None
             try:
                 jpg = jpeg_frame(width, qual)
-                png = jpg if jpg else capture_png(width)
                 if not jpg and not said_fallback:
                     said_fallback = True
                     DIAG.add("SCR", "jpeg encoder failed -> png fallback")
+                png = jpg if jpg else capture_png(width)
             except ActionError as exc:
+                DIAG.add("SCR", "capture error: %s" % exc)
                 try:
-                    ws.send(0x1, json.dumps({"t": "err", "say": str(exc)}).encode())
+                    ws.send(0x1, json.dumps({"t": "err",
+                                             "say": str(exc)}).encode())
                 except Exception:
                     pass
-                return
-            except Exception:
-                return
+                break
+            except Exception as exc:
+                fails += 1
+                DIAG.add("SCR", "capture failed %d: %r" % (fails, exc))
+                if fails >= 5:
+                    break
+                time.sleep(0.25)
+                continue
+            if not png:
+                fails += 1
+                DIAG.add("SCR", "empty frame %d" % fails)
+                if fails >= 5:
+                    break
+                time.sleep(0.15)
+                continue
+            fails = 0
             try:
                 ws.send(0x2, b"\x11" + png)
-            except Exception:
-                return
+            except Exception as exc:
+                DIAG.add("SCR", "send failed: %r" % (exc,))
+                break
             spent = time.time() - t0
             n += 1
             tot += spent
@@ -5359,6 +5490,13 @@ class WSServer(threading.Thread):
                 time.sleep(wait)
         DIAG.add("SCR", "stop frames=%d avg=%.0fms"
                  % (n, (tot / n * 1000.0) if n else 0.0))
+        if not dead():
+            # القناة اتكسرت والسوكت لسه مفتوح: نقفله عشان الفون يعيد لوحده
+            DIAG.add("SCR", "closing dead frame socket")
+            try:
+                ws.close()
+            except Exception:
+                pass
 
 
 class App(object):
