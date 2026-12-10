@@ -910,6 +910,18 @@ PHONE_UI = """<!DOCTYPE html>
     return {x: ev.clientX, y: ev.clientY};
   }
 
+  /* لو الشاشة ملفوفة بأي حال (كيبورد أو شاشة) بنفك اللف عن حركة اللوحة،
+     عشان السحب يفضل في اتجاه اللي هو شايفه. في صفحة الماوس بترجع صفر. */
+  function stageRot(){
+    var a = document.getElementById("app");
+    if(a && a.style && a.style.transform){
+      if(a.style.transform.indexOf("rotate(90deg)") >= 0){ return 90; }
+      if(a.style.transform.indexOf("rotate(-90deg)") >= 0){ return -90; }
+    }
+    if(document.body.className.indexOf("rot") >= 0){ return flipped ? -90 : 90; }
+    return 0;
+  }
+
   /* ---------------- trackball ---------------- */
 
   var padActive = false, padCX = 0, padCY = 0, padR = 0;
@@ -993,8 +1005,14 @@ PHONE_UI = """<!DOCTYPE html>
       }
       padMoved = true;
     }
-    accX += (p.x - lastX) * GAIN * padBoost;
-    accY += (p.y - lastY) * GAIN * padBoost;
+    /* حركة اللوحة في محاور الشاشة اللي هو شايفها: مفيش أي دوران ولا ميل الفون بيدخل هنا */
+    var pdx = p.x - lastX, pdy = p.y - lastY;
+    var sa = stageRot();
+    if(sa === 90){ var tx = pdx; pdx = pdy; pdy = -tx; }
+    else if(sa === -90){ var ty = pdx; pdx = -pdy; pdy = ty; }
+    else if(sa === 180){ pdx = -pdx; pdy = -pdy; }
+    accX += pdx * GAIN * padBoost;
+    accY += pdy * GAIN * padBoost;
     lastX = p.x; lastY = p.y;
 
     var lim = Math.max(8, padR - 30);
@@ -1660,6 +1678,8 @@ PHONE_UI = """<!DOCTYPE html>
 
   function airHandler(ev){
     if(!airOn){ return; }
+    /* إيده على اللوحة = اللوحة هي اللي بتحرك، مفيش ماوس هواء بيزحزح المؤشر في نفس الوقت */
+    if(padActive || padDragging){ return; }
     if(ev.gamma === null || ev.beta === null){ return; }
     var b = ev.beta, g = ev.gamma;
     /* قريب من الوضع الرأسي الأرقام بتتلخبط، بنسيبها ونبدأ من جديد */
