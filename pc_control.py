@@ -206,13 +206,22 @@ PHONE_UI = """<!DOCTYPE html>
     flex-direction:row;gap:5px;min-height:0;min-width:0}
   .kbdmain{flex:1 1 auto;min-width:0;min-height:0;position:relative;
     display:flex;flex-direction:column;gap:5px}
-  body.rot #app{position:fixed;top:0;left:var(--vvw,100vw);
-    width:var(--appw,100vh);height:var(--apph,100vw);
+  body.rot #app{position:fixed;top:0;left:0;
+    width:720px;height:340px;
     transform-origin:0 0;transform:rotate(90deg);padding:5px}
-  body.rot.flip #app{top:var(--vvh,100vh);left:0;transform:rotate(-90deg)}
+  body.rot.flip #app{top:0;left:0;transform:rotate(-90deg)}
   body.rot .kbdrot{flex-direction:column}
+  body.rot.flip .kbdrot{flex-direction:column-reverse}
   body.rot .kbar{flex:0 0 40px;flex-direction:row;width:auto;padding:0 1px}
   body.short .brand{display:none}
+  body.fs .brand{display:none}
+  body.fs .kbar{flex:0 0 12px;width:12px;overflow:hidden}
+  body.fs.strip .kbar{flex:0 0 40px;width:40px;overflow:visible}
+  #stripBtn{flex:0 0 22px;font-size:12px;padding:0;background:#111827;
+    border-color:#243044;color:#9fb6d4}
+  #fsBtn{flex:0 0 50px;font-size:20px;font-weight:700;color:#eaf9ff;
+    background:#0e2a44;border-color:#38bdf8;
+    box-shadow:0 0 10px rgba(56,189,248,.55)}
   body.short .kbdbar{flex:0 0 26px;height:26px}
   body.rot .bar{display:none}
   body.kbpage .bar,body.kbpage .tabs{display:none}
@@ -441,6 +450,7 @@ PHONE_UI = """<!DOCTYPE html>
           <button type="button" class="lang on" id="langAR">عربي</button>
           <button type="button" class="lang" id="langEN">EN</button>
           <div class="kbdhint" id="kbdhint"></div>
+          <button type="button" class="lang" id="stripBtn" aria-label="الشريط" hidden>▤</button>
           <button type="button" class="lang" id="fsBtn" aria-label="ملء الشاشة">⛶</button>
           <button type="button" class="lang" id="flipBtn">اقلب</button>
           <button type="button" class="lang" id="backBtn">رجوع</button>
@@ -585,6 +595,15 @@ PHONE_UI = """<!DOCTYPE html>
     if(name === "mouse"){ startVolPoll(); } else { stopVolPoll(); }
     updateRot();
     if(name === "keys" && !isFull()){ goFull(); }
+    if(name === "keys"){
+      var seen = null;
+      try { seen = localStorage.getItem("pcctl_fshint"); } catch(e){}
+      var hintEl = document.getElementById("kbdhint");
+      if(hintEl && !seen){
+        hintEl.textContent = "دوس على المربع ⛶ ده يبقى ملء الشاشة ويقلب لوحده";
+        try { localStorage.setItem("pcctl_fshint", "1"); } catch(e){}
+      }
+    }
     lockOrientation(name === "keys");
     window.setTimeout(syncVP, 200);
     window.setTimeout(syncVP, 600);
@@ -1690,19 +1709,44 @@ PHONE_UI = """<!DOCTYPE html>
             l:px(cs.paddingLeft), r:px(cs.paddingRight)};
   }
 
+  var LOGW = 720, LOGH = 340;   /* المقاس المنطقي للكيبورد */
+
   function syncVP(){
     var s = vpSize();
     var si = safeInsets();
     var rs = document.documentElement.style;
     rs.setProperty("--vvw", s.w + "px");
     rs.setProperty("--vvh", s.h + "px");
-    /* في وضع التدوير: عرض الصفحة بيبقى ارتفاع الشاشة والعكس */
-    var aw = Math.round(s.h - si.t - si.b);
-    var ah = Math.round(s.w - si.l - si.r);
-    if(aw < 200){ aw = s.h; }
-    if(ah < 200){ ah = s.w; }
-    rs.setProperty("--appw", aw + "px");
-    rs.setProperty("--apph", ah + "px");
+    /* أصغر مقاس موثوق: الـ visualViewport أو عنصر المستند */
+    var de = document.documentElement;
+    var cw = (de && de.clientWidth) ? de.clientWidth : s.w;
+    var ch = (de && de.clientHeight) ? de.clientHeight : s.h;
+    if(cw > 0 && cw < s.w){ s.w = cw; }
+    if(ch > 0 && ch < s.h){ s.h = ch; }
+    var availW = s.w - si.l - si.r - 8;
+    var availH = s.h - si.t - si.b - 8;
+    if(availW < 120){ availW = 120; }
+    if(availH < 120){ availH = 120; }
+    var sc = availW / LOGH;
+    var sc2 = availH / LOGW;
+    if(sc2 < sc){ sc = sc2; }
+    if(sc > 1.6){ sc = 1.6; }
+    var app = document.getElementById("app");
+    if(app){
+      var boxW = LOGH * sc, boxH = LOGW * sc;
+      var px, py;
+      if(flipped){
+        px = (availW - boxW) / 2 + 4 + si.l;
+        py = (availH + boxH) / 2 + 4 + si.t;
+        app.style.transform = "translate(" + px.toFixed(2) + "px," +
+          py.toFixed(2) + "px) rotate(-90deg) scale(" + sc.toFixed(4) + ")";
+      } else {
+        px = (availW + boxW) / 2 + 4 + si.l;
+        py = (availH - boxH) / 2 + 4 + si.t;
+        app.style.transform = "translate(" + px.toFixed(2) + "px," +
+          py.toFixed(2) + "px) rotate(90deg) scale(" + sc.toFixed(4) + ")";
+      }
+    }
     updateRot();
     fitKeys();
   }
@@ -1749,11 +1793,26 @@ PHONE_UI = """<!DOCTYPE html>
     var cls = onKeys ? "kbpage" : "";
     if(onKeys && portrait){ cls += flipped ? " rot flip" : " rot"; }
     if(onKeys && s.h < 330){ cls += " short"; }
+    if(onKeys && isFull()){ cls += " fs"; }
+    if(stripOpen){ cls += " strip"; }
     document.body.className = cls;
     fitKeys();
   }
 
+  var stripOpen = false;
+  var stripBtn = document.getElementById("stripBtn");
+  if(stripBtn){
+    stripBtn.addEventListener("click", function(){
+      stripOpen = !stripOpen;
+      updateRot();
+      syncVP();
+    });
+  }
+
   function afterFs(){
+    var sb = document.getElementById("stripBtn");
+    if(sb){ sb.hidden = !isFull(); }
+    if(!isFull()){ stripOpen = false; }
     syncVP();
     window.setTimeout(syncVP, 250);
     window.setTimeout(syncVP, 700);
