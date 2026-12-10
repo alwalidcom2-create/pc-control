@@ -31,6 +31,7 @@ import struct
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -230,7 +231,11 @@ PHONE_UI = """<!DOCTYPE html>
   .scfps{flex:0 0 96px;display:flex;align-items:center;justify-content:center;
     font-size:11px;color:#7dd3fc;background:#0b1220;border:1px solid #1e3a5f;
     border-radius:9px}
-  .scnote{flex:0 0 auto;font-size:10px;color:#71717a;text-align:center}
+  .scnote{flex:0 0 auto;font-size:10px;color:#71717a;text-align:center;
+    white-space:normal;overflow:hidden}
+  body.rot .scnote{display:none}
+  body.rot .page[data-panel="screen"]{width:100%;height:100%;overflow:hidden}
+  body.rot .scwrap{min-width:0;min-height:0}
   .vsecure{flex:0 0 auto;background:#2a1a05;border:1px solid #f59e0b;
     border-radius:11px;padding:7px 9px;font-size:12px;color:#ffe9c2;
     display:flex;flex-direction:column;gap:5px}
@@ -247,6 +252,9 @@ PHONE_UI = """<!DOCTYPE html>
   body.short .kbdbar{flex:0 0 26px;height:26px}
   body.rot .bar{display:none}
   body.kbpage .bar,body.kbpage .tabs{display:none}
+  body.scpage .bar,body.scpage .tabs{display:none}
+  body.rot .scwrap{flex:1}
+  body.scpage .stage{flex:1}
   body.kbpage .stage{flex:1}
 
   /* fallback للمتصفحات القديمة اللي مش بتعرف gap في flex (كروم أقل من 84) */
@@ -821,7 +829,7 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   /* ---------------- الشاشة ---------------- */
-  var scW = 480, scFps = 2, scCount = 0, scTick = 0, scUrl = null, scOn = false;
+  var scW = 480, scFps = 6, scCount = 0, scTick = 0, scUrl = null, scOn = false;
   var scImg = document.getElementById("scimg");
   var scFpsEl = document.getElementById("scfps");
 
@@ -831,7 +839,9 @@ PHONE_UI = """<!DOCTYPE html>
     var bytes = new Uint8Array(buf);
     if(!bytes.length){ return; }
     if(bytes[0] === 0x11){
-      var blob = new Blob([bytes.subarray(1)], {type: "image/png"});
+      var body = bytes.subarray(1);
+      var mime = (body[0] === 0x89) ? "image/png" : "image/jpeg";
+      var blob = new Blob([body], {type: mime});
       var url = URL.createObjectURL(blob);
       var old = scUrl;
       scUrl = url;
@@ -867,21 +877,36 @@ PHONE_UI = """<!DOCTYPE html>
     var low = document.getElementById("scLow");
     var mid = document.getElementById("scMid");
     if(low){ low.addEventListener("click", function(){
-      scW = 480; scFps = 2; low.className = "on"; mid.className = "";
+      scW = 480; scFps = 6; low.className = "on"; mid.className = "";
       screenStop(); screenStart();
     }); }
     if(mid){ mid.addEventListener("click", function(){
-      scW = 720; scFps = 4; mid.className = "on"; low.className = "";
+      scW = 720; scFps = 10; mid.className = "on"; low.className = "";
       screenStop(); screenStart();
     }); }
     if(scImg){
-      scImg.addEventListener("click", function(ev){
-        var r = scImg.getBoundingClientRect();
-        if(!r.width || !r.height){ return; }
-        var x = (ev.clientX - r.left) / r.width;
-        var y = (ev.clientY - r.top) / r.height;
-        if(x < 0 || x > 1 || y < 0 || y > 1){ return; }
-        wsSendBin(2, x, y);
+      scImg.addEventListener("pointerdown", function(ev){
+        var ew = scImg.clientWidth, eh = scImg.clientHeight;
+        var nw = scImg.naturalWidth || ew, nh = scImg.naturalHeight || eh;
+        if(!ew || !eh || !nw || !nh){ return; }
+        var k = Math.min(ew / nw, eh / nh);
+        var dw = nw * k, dh = nh * k;
+        var offX = (ew - dw) / 2, offY = (eh - dh) / 2;
+        var ox = ev.offsetX, oy = ev.offsetY;
+        if(ox === undefined){
+          var r = scImg.getBoundingClientRect();
+          ox = ev.clientX - r.left;
+          oy = ev.clientY - r.top;
+        }
+        var x = (ox - offX) / dw;
+        var y = (oy - offY) / dh;
+        if(x < 0){ x = 0; } else if(x > 1){ x = 1; }
+        if(y < 0){ y = 0; } else if(y > 1){ y = 1; }
+        if(!wsSendBin(2, x, y)){
+          post({cmd: "move", ax: x, ay: y}, "", true, function(){
+            post({cmd: "click", button: "left", count: 1}, "دوس", true);
+          });
+        }
       });
     }
   })();
@@ -2073,9 +2098,11 @@ PHONE_UI = """<!DOCTYPE html>
   function updateRot(){
     var s = vpSize();
     var onKeys = (current === "keys");
+    var onScreen = (current === "screen");
+    var rotPage = onKeys || onScreen;
     var portrait = s.h > s.w;
-    var cls = onKeys ? "kbpage" : "";
-    if(onKeys && portrait){ cls += flipped ? " rot flip" : " rot"; }
+    var cls = onKeys ? "kbpage" : (onScreen ? "scpage" : "");
+    if(rotPage && portrait){ cls += flipped ? " rot flip" : " rot"; }
     if(onKeys && s.h < 330){ cls += " short"; }
     if(onKeys && isFull()){ cls += " fs"; }
     if(stripOpen){ cls += " strip"; }
@@ -2760,6 +2787,144 @@ def png_encode(width, height, rgb):
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) +
             chunk(b"IDAT", zlib.compress(bytes(raw), 1)) + chunk(b"IEND", b""))
+
+
+_GRAB_PS = r"""$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
+$src = @'
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Windows.Forms;
+public static class PcGrab {
+    public static byte[] Shot(int targetW, long quality) {
+        Rectangle r = SystemInformation.VirtualScreen;
+        Bitmap full = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);
+        using (Graphics g = Graphics.FromImage(full)) {
+            g.CopyFromScreen(r.X, r.Y, 0, 0, r.Size, CopyPixelOperation.SourceCopy);
+        }
+        int nw = targetW;
+        int nh = (int)Math.Round((double)r.Height * (double)nw / (double)r.Width);
+        if (nh < 2) nh = 2;
+        Bitmap small = new Bitmap(nw, nh, PixelFormat.Format24bppRgb);
+        using (Graphics g2 = Graphics.FromImage(small)) {
+            g2.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+            g2.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g2.DrawImage(full, 0, 0, nw, nh);
+        }
+        full.Dispose();
+        ImageCodecInfo jpg = null;
+        foreach (ImageCodecInfo c in ImageCodecInfo.GetImageEncoders()) {
+            if (c.MimeType == "image/jpeg") { jpg = c; break; }
+        }
+        EncoderParameters ps = new EncoderParameters(1);
+        ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+        MemoryStream ms = new MemoryStream();
+        small.Save(ms, jpg, ps);
+        small.Dispose();
+        return ms.ToArray();
+    }
+}
+'@
+Add-Type -TypeDefinition $src -ReferencedAssemblies System.Drawing,System.Windows.Forms
+$out = [Console]::OpenStandardOutput()
+while ($true) {
+    $line = [Console]::In.ReadLine()
+    if ($null -eq $line) { break }
+    $line = $line.Trim()
+    if ($line -eq "Q") { break }
+    $parts = $line.Split(" ")
+    if ($parts.Length -lt 2) { continue }
+    try {
+        $bytes = [PcGrab]::Shot([int]$parts[0], [long]$parts[1])
+        $head = [System.Text.Encoding]::ASCII.GetBytes("J$($bytes.Length)`n")
+        $out.Write($head, 0, $head.Length)
+        $out.Write($bytes, 0, $bytes.Length)
+        $out.Flush()
+    } catch {
+        $head = [System.Text.Encoding]::ASCII.GetBytes("E`n")
+        $out.Write($head, 0, $head.Length)
+        $out.Flush()
+    }
+}"""
+
+_grab_lock = threading.Lock()
+_grab = [None, 0.0]
+
+
+def _grab_script():
+    path = os.path.join(tempfile.gettempdir(), "pcctl_grab.ps1")
+    try:
+        if (not os.path.exists(path)) or os.path.getsize(path) < 200:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(_GRAB_PS)
+    except Exception:
+        return ""
+    return path
+
+
+def _grab_start():
+    if not IS_WIN:
+        return None
+    script = _grab_script()
+    if not script:
+        return None
+    try:
+        proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-File", script],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, bufsize=0)
+        _grab[0] = proc
+        _grab[1] = time.time()
+        return proc
+    except Exception:
+        _grab[0] = None
+        return None
+
+
+def jpeg_frame(width, quality=55):
+    """صورة JPEG من الشاشة عن طريق مساعد PowerShell دائم (اسرع من PNG)."""
+    width = int(width or 640)
+    if width < 160:
+        width = 160
+    if width > 1600:
+        width = 1600
+    quality = int(quality or 55)
+    if quality < 20:
+        quality = 20
+    if quality > 85:
+        quality = 85
+    with _grab_lock:
+        proc = _grab[0]
+        if proc is None or proc.poll() is not None:
+            proc = _grab_start()
+        if proc is None:
+            return None
+        try:
+            proc.stdin.write(("%d %d\n" % (width, quality)).encode("ascii"))
+            proc.stdin.flush()
+            head = proc.stdout.readline()
+            if not head:
+                _grab[0] = None
+                return None
+            head = head.strip()
+            if not head or head[:1] != b"J":
+                return None
+            size = int(head[1:])
+            if size <= 0 or size > 4000000:
+                return None
+            data = proc.stdout.read(size)
+            if not data or len(data) != size:
+                _grab[0] = None
+                return None
+            _grab[1] = time.time()
+            return data
+        except Exception:
+            _grab[0] = None
+            return None
 
 
 def capture_png(maxw):
@@ -4356,8 +4521,8 @@ class WSServer(threading.Thread):
                             fps = float(msg.get("fps") or 3)
                             if fps < 1:
                                 fps = 1
-                            if fps > 10:
-                                fps = 10
+                            if fps > 20:
+                                fps = 20
                             threading.Thread(target=self.stream,
                                              args=(ws, width, fps, stop),
                                              daemon=True).start()
@@ -4371,7 +4536,8 @@ class WSServer(threading.Thread):
         while not stop.is_set():
             t0 = time.time()
             try:
-                png = capture_png(width)
+                jpg = jpeg_frame(width, 55)
+                png = jpg if jpg else capture_png(width)
             except ActionError as exc:
                 try:
                     ws.send(0x1, json.dumps({"t": "err", "say": str(exc)}).encode())
