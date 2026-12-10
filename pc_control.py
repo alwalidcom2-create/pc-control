@@ -113,6 +113,12 @@ PHONE_UI = """<!DOCTYPE html>
   .page{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;
     flex-direction:column;gap:6px;min-height:0}
 
+  .armring{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;
+    border:2px solid var(--gold);border-radius:50%;pointer-events:none;
+    z-index:9999;box-shadow:0 0 10px rgba(250,204,21,.45);
+    animation:armpulse .44s ease-out forwards}
+  @keyframes armpulse{from{opacity:.95;transform:scale(.5)}
+    to{opacity:0;transform:scale(1.3)}}
   .logview{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;
     margin:0;padding:6px;background:#05080d;border:1px solid #1e3a5f;
     border-radius:10px;color:#a5f3fc;font-family:Consolas,monospace;
@@ -824,7 +830,6 @@ PHONE_UI = """<!DOCTYPE html>
       }
       setOnline(true);
       if(!quiet){
-        if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(e){} }
         say(okMsg || j.say || "تم");
       }
       if(onOk){ onOk(); }
@@ -868,6 +873,20 @@ PHONE_UI = """<!DOCTYPE html>
 
   var padHoldTimer = null, padDragging = false, padLong = false;
 
+  /* تأكيد بصري مكان اللمس لما الضغطة الطويلة تتسلح - من غير اهتزاز */
+  function armFlash(x, y){
+    try {
+      var d = document.createElement("div");
+      d.className = "armring";
+      d.style.left = x + "px";
+      d.style.top = y + "px";
+      document.body.appendChild(d);
+      window.setTimeout(function(){
+        if(d.parentNode){ d.parentNode.removeChild(d); }
+      }, 460);
+    } catch(e){}
+  }
+
   function padDragStart(){
     if(padDragging){ return; }
     padDragging = true;
@@ -898,14 +917,13 @@ PHONE_UI = """<!DOCTYPE html>
     padMoved = false;
     padActive = true; accX = 0; accY = 0; lastFlush = 0;
     ballEl.className = "drag";
-    if(navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
     padLong = false;
     if(padHoldTimer){ window.clearTimeout(padHoldTimer); }
     padHoldTimer = window.setTimeout(function(){
       padHoldTimer = null;
       if(!padActive || padMoved){ return; }
       padLong = true;
-      if(navigator.vibrate){ try{ navigator.vibrate(25); }catch(e){} }
+      armFlash(padFromX, padFromY);
       try {
         if(localStorage.getItem("pcctl_ghint") !== "1"){
           localStorage.setItem("pcctl_ghint", "1");
@@ -1308,7 +1326,7 @@ PHONE_UI = """<!DOCTYPE html>
 
     function scArm(){
       scLong = true;
-      if(navigator.vibrate){ try{ navigator.vibrate(25); }catch(e){} }
+      if(scTap){ armFlash(scTap.x, scTap.y); }
       scHint();
     }
 
@@ -1986,7 +2004,6 @@ PHONE_UI = """<!DOCTYPE html>
     if(ev.cancelable){ ev.preventDefault(); }
     volDragging = true;
     setVolume(volLevelFromY(pointOf(ev).y), true);
-    if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }
   }
 
   function volMove(ev){
@@ -2739,7 +2756,6 @@ PHONE_UI = """<!DOCTYPE html>
       }
       if(j.auth){ showGate("الرقم مش مظبوط. اكتب الرقم اللي بيقوله الكمبيوتر."); return; }
       setOnline(true);
-      if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(e){} }
       if(!j.ok){
         vact.textContent = (j.label ? j.label + " - " : "") + (j.error || "مش فاهم");
         return;
