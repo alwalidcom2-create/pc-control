@@ -200,7 +200,8 @@ PHONE_UI = """<!DOCTYPE html>
     background:#08080d;border:1px solid #1a1a26;border-radius:14px;padding:5px;
     font-size:21px}
   .krow{flex:1;min-height:0;display:flex;gap:5px}
-  .key{flex:1;min-width:0;height:100%;display:flex;align-items:center;
+  .key{touch-action:none;-webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;flex:1;min-width:0;height:100%;display:flex;align-items:center;
     justify-content:center;background:linear-gradient(180deg,#1b1b26,#101018);
     border:1px solid #2a2a38;border-radius:9px;color:#e8e8f0;
     font-size:1em;font-weight:600;line-height:1;white-space:nowrap;
@@ -322,7 +323,8 @@ PHONE_UI = """<!DOCTYPE html>
   /* ---------- keyboard top row (media / power) ---------- */
   .kbar{flex:0 0 46px;width:46px;min-height:0;display:flex;
     flex-direction:column;gap:5px;padding:1px 0}
-  .kbar button{flex:1 1 0;min-width:0;min-height:0;display:flex;
+  .kbar button{touch-action:none;-webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;flex:1 1 0;min-width:0;min-height:0;display:flex;
     align-items:center;justify-content:center;padding:0;border-radius:11px;
     background:linear-gradient(#2b3240,#191e27);border:1px solid #3d4658;
     color:#cfd9e8;transition:transform .07s}
@@ -2048,35 +2050,87 @@ PHONE_UI = """<!DOCTYPE html>
     clearMods();
   }
 
-  function bindKey(el, d){
-    var wait = null, rep = null;
+  var HOLDS = [];
 
-    function down(ev){
-      if(ev.cancelable){ ev.preventDefault(); }
-      if(el.className.indexOf("pressed") < 0){ el.className += " pressed"; }
-      act(d);
-      if(d.hold){
-        wait = window.setTimeout(function(){
-          rep = window.setInterval(function(){ act(d); }, 85);
-        }, 400);
-      }
+  function stopAllHolds(){
+    var i;
+    for(i = HOLDS.length - 1; i >= 0; i--){
+      try { HOLDS[i](); } catch(e){}
     }
+    HOLDS.length = 0;
+  }
 
-    function up(){
+  window.addEventListener("blur", stopAllHolds);
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden){ stopAllHolds(); }
+  });
+
+  /* ضغط مطوّل واحد بيخدم كل الأزرار: بنمسك اللمسة بمؤشر ونقطة إمساك،
+     فمفيش touchcancel من السكرول بيقطع التكرار في نص الضغطة. */
+  function bindHold(el, onPress, opts){
+    var wait = null, rep = null, t0 = 0, live = false;
+    var o = opts || {};
+    var MAX_MS = 20000;
+
+    function stop(){
+      live = false;
       if(wait){ window.clearTimeout(wait); wait = null; }
       if(rep){ window.clearInterval(rep); rep = null; }
       el.className = el.className.replace(" pressed", "");
+      var i = HOLDS.indexOf(stop);
+      if(i >= 0){ HOLDS.splice(i, 1); }
     }
 
-    if(TOUCH){
-      el.addEventListener("touchstart", down, {passive:false});
-      el.addEventListener("touchend", up);
-      el.addEventListener("touchcancel", up);
-    } else {
-      el.addEventListener("mousedown", down);
-      el.addEventListener("mouseup", up);
-      el.addEventListener("mouseleave", up);
+    function start(ev){
+      if(ev && ev.cancelable){ ev.preventDefault(); }
+      if(live){ return; }
+      live = true;
+      if(el.className.indexOf("pressed") < 0){ el.className += " pressed"; }
+      if(ev && ev.pointerId !== undefined && el.setPointerCapture){
+        try { el.setPointerCapture(ev.pointerId); } catch(e){}
+      }
+      onPress(false, 1);
+      if(!o.hold){ live = false; return; }
+      t0 = Date.now();
+      HOLDS.push(stop);
+      wait = window.setTimeout(function(){
+        wait = null;
+        rep = window.setInterval(function(){
+          var held = Date.now() - t0;
+          if(held > MAX_MS){ stop(); return; }
+          var n = o.burst || 1;
+          if(o.scale){
+            if(held > 1600){ n = n * 3; }
+            else if(held > 700){ n = n * 2; }
+          }
+          onPress(true, n);
+        }, o.rate || 150);
+      }, o.start || 260);
     }
+
+    el.style.touchAction = "none";
+    if(window.PointerEvent){
+      el.addEventListener("pointerdown", start);
+      el.addEventListener("pointerup", stop);
+      el.addEventListener("pointercancel", stop);
+      el.addEventListener("lostpointercapture", stop);
+      el.addEventListener("pointerleave", function(ev){
+        if(ev.pointerType === "mouse"){ stop(); }
+      });
+    } else if(TOUCH){
+      el.addEventListener("touchstart", start, {passive:false});
+      el.addEventListener("touchend", stop);
+      el.addEventListener("touchcancel", stop);
+    } else {
+      el.addEventListener("mousedown", start);
+      el.addEventListener("mouseup", stop);
+      el.addEventListener("mouseleave", stop);
+    }
+  }
+
+  function bindKey(el, d){
+    bindHold(el, function(){ act(d); },
+             {hold: d.hold, start: 400, rate: 85, burst: 1, scale: false});
   }
 
   function makeKey(d){
@@ -2099,10 +2153,10 @@ PHONE_UI = """<!DOCTYPE html>
     voldown: {cmd: "volume_step", delta: -4, msg: "الصوت أوطى", hold: true},
     prev: {cmd: "media", media: "prev", msg: "اللي قبله"},
     next: {cmd: "media", media: "next", msg: "اللي بعده"},
-    rew: {cmd: "combo", combo: "ctrl+shift+left", msg: "لورا", hold: true,
-          start: 260, rate: 150, burst: 2},
-    ff: {cmd: "combo", combo: "ctrl+shift+right", msg: "لقدام", hold: true,
-         start: 260, rate: 150, burst: 2}
+    rew: {cmd: "key", key: "left", msg: "لورا", hold: true,
+          start: 300, rate: 300, burst: 2, scale: false},
+    ff: {cmd: "key", key: "right", msg: "لقدام", hold: true,
+         start: 300, rate: 300, burst: 2, scale: false}
   };
 
   var mediaPlaying = false;
@@ -2145,50 +2199,18 @@ PHONE_UI = """<!DOCTYPE html>
       (function(el){
         var d = KBACTS[el.getAttribute("data-kb")];
         if(!d){ return; }
-        var wait = null, rep = null;
-
         function fire(quiet, n){
           var p = {cmd: d.cmd};
           if(d.target){ p.target = d.target; }
           if(d.media){ p.media = d.media; }
           if(d.combo){ p.combo = d.combo; }
+          if(d.key){ p.key = d.key; }
           if(n && n > 1){ p.repeat = n; }
           post(p, d.msg, quiet);
         }
 
-        function down(ev){
-          if(ev.cancelable){ ev.preventDefault(); }
-          if(el.className.indexOf("pressed") < 0){ el.className += " pressed"; }
-          fire(false);
-          if(d.hold){
-            var t0 = Date.now();
-            wait = window.setTimeout(function(){
-              rep = window.setInterval(function(){
-                var held = Date.now() - t0;
-                var n = d.burst || 1;
-                if(held > 1600){ n = n * 3; }
-                else if(held > 700){ n = n * 2; }
-                fire(true, n);
-              }, d.rate || 170);
-            }, d.start || 430);
-          }
-        }
-
-        function up(){
-          if(wait){ window.clearTimeout(wait); wait = null; }
-          if(rep){ window.clearInterval(rep); rep = null; }
-          el.className = el.className.replace(" pressed", "");
-        }
-
-        if(TOUCH){
-          el.addEventListener("touchstart", down, {passive:false});
-          el.addEventListener("touchend", up);
-          el.addEventListener("touchcancel", up);
-        } else {
-          el.addEventListener("mousedown", down);
-          el.addEventListener("mouseup", up);
-          el.addEventListener("mouseleave", up);
-        }
+        bindHold(el, fire, {hold: d.hold, start: d.start, rate: d.rate,
+                            burst: d.burst, scale: d.scale});
       })(list[i]);
     }
   }
@@ -4994,7 +5016,11 @@ def _run_action(pc, data):
         pc.scroll(amount, bool(data.get("horizontal")))
         return "سكرول"
     if cmd == "key":
-        pc.tap(data.get("key"))
+        reps = _int(data.get("repeat"), 1, 1, 30)
+        for i in range(reps):
+            if i:
+                time.sleep(0.02)
+            pc.tap(data.get("key"))
         return "تم"
     if cmd == "combo":
         reps = _int(data.get("repeat"), 1, 1, 20)
