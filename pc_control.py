@@ -242,6 +242,10 @@ PHONE_UI = """<!DOCTYPE html>
   body.scpage .tabs{display:none}
   body.scpage, body.scpage #app, body.scpage .stage, body.scpage .page,
   body.scpage .scwrap, body.scpage #scimg{touch-action:none}
+  .airdiag{font-family:Consolas,monospace;font-size:11px;line-height:1.4;
+    color:#7dd3fc;background:#070d16;border:1px solid #1e3a5f;border-radius:9px;
+    padding:5px 7px;text-align:left;direction:ltr;white-space:pre-wrap;
+    word-break:break-word}
   #scExit{position:absolute;top:4px;left:4px;z-index:7;width:auto;min-width:0;
     padding:5px 10px;font-size:12px;background:rgba(6,10,18,.75);
     border-color:#38bdf8;color:#bfe9ff}
@@ -472,6 +476,8 @@ PHONE_UI = """<!DOCTYPE html>
         <button type="button" id="airInvY" style="white-space:nowrap;font-size:12px;flex:1">↕ فوق/تحت</button>
         <button type="button" id="airInvX" style="white-space:nowrap;font-size:12px;flex:1">↔ يمين/شمال</button>
       </div>
+
+      <div class="airdiag" id="airDiag">sensor: waiting...</div>
 
       <div class="openrow">
         <input id="openIn" placeholder="اسم برنامج أو لينك" enterkeyhint="go">
@@ -856,13 +862,13 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   /* ---------------- الشاشة ---------------- */
-  var scW = 1080, scFps = 15, scCount = 0, scTick = 0, scUrl = null, scOn = false;
+  var scW = 1080, scFps = 20, scCount = 0, scTick = 0, scUrl = null, scOn = false;
   var scImg = document.getElementById("scimg");
   var scFpsEl = document.getElementById("scfps");
   try {
     var _sq = localStorage.getItem("pcctl_screenq");
-    if(_sq === "low"){ scW = 720; scFps = 8; }
-    else if(_sq === "high"){ scW = 1280; scFps = 24; }
+    if(_sq === "low"){ scW = 720; scFps = 10; }
+    else if(_sq === "high"){ scW = 1280; scFps = 28; }
   } catch(e){}
 
   function onWsMessage(ev){
@@ -885,11 +891,43 @@ PHONE_UI = """<!DOCTYPE html>
     }
   }
 
+  var wsFrames = null, wsFramesReady = false;
+
+  function framesConnect(){
+    if(wsFrames || !PIN){ return; }
+    try { wsFrames = new WebSocket(wsUrl()); } catch(e){ wsFrames = null; return; }
+    wsFrames.binaryType = "arraybuffer";
+    wsFrames.onopen = function(){
+      wsFramesReady = true;
+      if(scOn){ wsFrames.send(JSON.stringify({t: "screen", on: true, w: scW, fps: scFps})); }
+    };
+    wsFrames.onmessage = onWsMessage;
+    wsFrames.onclose = function(){
+      wsFramesReady = false;
+      wsFrames = null;
+      /* لو سوكت الصور قفل، بنكمل على سوكت التحكم عشان الصورة متقفش */
+      if(scOn && wsReady){ wsSendText({t: "screen", on: true, w: scW, fps: scFps}); }
+    };
+    wsFrames.onerror = function(){ wsFramesReady = false; };
+  }
+
+  function framesClose(){
+    if(wsFrames){
+      try { wsFrames.send(JSON.stringify({t: "screen", on: false})); } catch(e){}
+      try { wsFrames.close(); } catch(e){}
+    }
+    wsFrames = null;
+    wsFramesReady = false;
+  }
+
   function screenStart(){
     if(!PIN){ return; }
-    if(!wsReady){ wsConnect(); return; }
+    if(!wsReady){ wsConnect(); }
     scOn = true;
-    wsSendText({t: "screen", on: true, w: scW, fps: scFps});
+    framesConnect();
+    if(wsFramesReady){
+      wsFrames.send(JSON.stringify({t: "screen", on: true, w: scW, fps: scFps}));
+    }
     if(!scTick){
       scTick = window.setInterval(function(){
         if(scFpsEl){ scFpsEl.textContent = scCount + " fps"; }
@@ -900,7 +938,7 @@ PHONE_UI = """<!DOCTYPE html>
 
   function screenStop(){
     scOn = false;
-    if(wsReady){ wsSendText({t: "screen", on: false}); }
+    framesClose();
     if(scTick){ window.clearInterval(scTick); scTick = 0; }
     if(scFpsEl){ scFpsEl.textContent = "-- fps"; }
   }
@@ -1011,8 +1049,13 @@ PHONE_UI = """<!DOCTYPE html>
       var t = ev.touches[0];
       if(scZoom > 1.01){
         if(scLast){
-          scTx += t.clientX - scLast.x;
-          scTy += t.clientY - scLast.y;
+          var a = scPoint(scLast.x, scLast.y);
+          var bpt = scPoint(t.clientX, t.clientY);
+          var bb = scBox();
+          if(a && bpt){
+            scTx += (bpt.x - a.x) * bb.w * scZoom;
+            scTy += (bpt.y - a.y) * bb.h * scZoom;
+          }
           scLast = {x: t.clientX, y: t.clientY};
           scClampPan(); scApply();
         }
@@ -1086,9 +1129,9 @@ PHONE_UI = """<!DOCTYPE html>
     var fit = document.getElementById("scFit");
     var exit = document.getElementById("scExit");
     function pick(which){
-      if(which === "low"){ scW = 720; scFps = 8; }
-      else if(which === "high"){ scW = 1280; scFps = 24; }
-      else { scW = 1080; scFps = 15; }
+      if(which === "low"){ scW = 720; scFps = 10; }
+      else if(which === "high"){ scW = 1280; scFps = 28; }
+      else { scW = 1080; scFps = 20; }
       if(low){ low.className = (which === "low") ? "on" : ""; }
       if(mid){ mid.className = (which === "mid") ? "on" : ""; }
       if(high){ high.className = (which === "high") ? "on" : ""; }
@@ -1136,6 +1179,36 @@ PHONE_UI = """<!DOCTYPE html>
      beta  بيزيد لما الناحية البعيدة تترفع  -> vy يقل (فوق)
      gamma بيقل  لما الناحية اليمين تترفع   -> vx يزيد (يمين) */
   var airOn = false, airLast = null, airSensEl = document.getElementById("airSens");
+  var airDiagEl = document.getElementById("airDiag");
+  var airStat = {n: 0, b: 0, g: 0, dx: 0, dy: 0, last: 0, err: ""};
+
+  /* مستقبل دائم للقراءة بس - بيشتغل حتى لو ماوس الهواء مقفول،
+     عشان نعرف الحساس بيوصل قراءات ولا لأ. */
+  function airDiagPaint(){
+    if(!airDiagEl){ return; }
+    var now = Date.now();
+    var alive = airStat.last && (now - airStat.last < 1200);
+    var lines = [];
+    lines.push("sensor events: " + airStat.n +
+               (alive ? "  (arriving)" : "  (none in last 1.2s)"));
+    lines.push("beta " + airStat.b.toFixed(1) + "   gamma " + airStat.g.toFixed(1));
+    lines.push("dx " + airStat.dx.toFixed(2) + "   dy " + airStat.dy.toFixed(2));
+    lines.push("air " + (airOn ? "ON" : "off") +
+               "   inv " + (airInv.x ? "X" : "-") + (airInv.y ? "Y" : "-"));
+    if(airStat.err){ lines.push("err: " + airStat.err); }
+    airDiagEl.textContent = lines.join(String.fromCharCode(10));
+  }
+  try {
+    window.addEventListener("deviceorientation", function(ev){
+      airStat.n++;
+      airStat.b = (ev.beta === null || ev.beta === undefined) ? 0 : ev.beta;
+      airStat.g = (ev.gamma === null || ev.gamma === undefined) ? 0 : ev.gamma;
+      airStat.last = Date.now();
+    }, true);
+  } catch(e){
+    airStat.err = "no deviceorientation support";
+  }
+  window.setInterval(airDiagPaint, 400);
   /* زي الماوس الحقيقي: تدفع الفون لقدام -> المؤشر فوق، ترفع ناحية اليمين -> يمين.
      airInv بيعكس محور لوحده لو حس إنه مقلوب. */
   var airInv = {x: false, y: false};
@@ -1176,6 +1249,8 @@ PHONE_UI = """<!DOCTYPE html>
     var sx = airInv.x ? -1 : 1, sy = airInv.y ? -1 : 1;
     vx += sx * dg * k * 5;
     vy += sy * db * k * 5;
+    airStat.dx = sx * dg;
+    airStat.dy = sy * db;
     if(sw > 0 && sh > 0){
       if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
       if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
@@ -1183,16 +1258,47 @@ PHONE_UI = """<!DOCTYPE html>
     }
   }
 
-  function airStart(){
-    if(airOn){ return; }
-    if(typeof DeviceOrientationEvent === "undefined"){
-      say("الفون ده مش بيدعم الحساس. جرّب من لينك https.");
-      return;
-    }
+  function airListen(){
     airOn = true;
     airLast = null;
     window.addEventListener("deviceorientation", airHandler);
+    airDiagPaint();
     say("ماوس الهواء شغال. ارفع الناحية اللي عايز المؤشر يروح ناحيتها.");
+    window.setTimeout(function(){
+      if(airOn && !airStat.last){
+        say("مفيش قراءات من حساس الفون. لازم لينك https وتسمح للحساس.");
+      }
+    }, 1800);
+  }
+
+  function airStart(){
+    if(airOn){ return; }
+    if(typeof DeviceOrientationEvent === "undefined"){
+      airStat.err = "DeviceOrientationEvent undefined";
+      airDiagPaint();
+      say("الفون ده مش بيدعم الحساس. جرّب من لينك https.");
+      return;
+    }
+    /* كروم على أندرويد مش محتاج إذن، لكن بعض المتصفحات بتحتاجه
+       ولازم يتطلب من دوسة إصبع حقيقية. */
+    if(typeof DeviceOrientationEvent.requestPermission === "function"){
+      try {
+        DeviceOrientationEvent.requestPermission().then(function(r){
+          if(r === "granted"){ airListen(); }
+          else { airStat.err = "permission " + r; airDiagPaint();
+                 say("لازم تسمح للحساس من المتصفح."); }
+        }).catch(function(err){
+          airStat.err = "permission error: " + (err && err.name);
+          airDiagPaint();
+          say("مش قادر أطلب إذن الحساس.");
+        });
+        return;
+      } catch(e){
+        airStat.err = "permission threw";
+        airDiagPaint();
+      }
+    }
+    airListen();
   }
 
   function airStop(){
@@ -1890,9 +1996,9 @@ PHONE_UI = """<!DOCTYPE html>
     prev: {cmd: "media", media: "prev", msg: "اللي قبله"},
     next: {cmd: "media", media: "next", msg: "اللي بعده"},
     rew: {cmd: "combo", combo: "ctrl+shift+left", msg: "لورا", hold: true,
-          start: 220, rate: 90, burst: 1},
+          start: 260, rate: 150, burst: 2},
     ff: {cmd: "combo", combo: "ctrl+shift+right", msg: "لقدام", hold: true,
-         start: 220, rate: 90, burst: 1}
+         start: 260, rate: 150, burst: 2}
   };
 
   var mediaPlaying = false;
@@ -4603,7 +4709,15 @@ def wol_send(mac, ip=None):
     return targets
 
 
+_INPUT_LOCK = threading.Lock()
+
+
 def run_action(pc, data):
+    with _INPUT_LOCK:
+        return _run_action(pc, data)
+
+
+def _run_action(pc, data):
     cmd = str(data.get("cmd") or "").strip().lower()
     if cmd != "screen":
         try:
@@ -4905,11 +5019,12 @@ class WSServer(threading.Thread):
                     x = struct.unpack(">H", data[1:3])[0] / 65535.0
                     y = struct.unpack(">H", data[3:5])[0] / 65535.0
                     try:
-                        self.app.pc.move_abs(x, y)
-                        if kind == 0x02:
-                            self.app.pc.click("left", 1)
-                        elif kind == 0x03:
-                            self.app.pc.click("right", 1)
+                        with _INPUT_LOCK:
+                            self.app.pc.move_abs(x, y)
+                            if kind == 0x02:
+                                self.app.pc.click("left", 1)
+                            elif kind == 0x03:
+                                self.app.pc.click("right", 1)
                     except Exception:
                         pass
                     self.app.note_request()
