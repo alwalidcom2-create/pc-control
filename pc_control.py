@@ -46,7 +46,7 @@ PHONE_UI = """<!DOCTYPE html>
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;background:#0b0b0d;color:#f4f4f5;
     font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
-  body{padding:14px 12px 48px;-webkit-text-size-adjust:100%}
+  body{padding:14px 12px 48px;-webkit-text-size-adjust:100%;overscroll-behavior:none}
   h1{font-size:23px;margin:0;font-weight:700}
   h2{font-size:19px;margin:0 0 10px;color:#a1a1aa;font-weight:600}
   .bar{display:flex;align-items:center;justify-content:space-between;
@@ -79,6 +79,22 @@ PHONE_UI = """<!DOCTYPE html>
     clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0;margin:-1px}
   .sp{height:10px}
   p{font-size:18px;line-height:1.6;color:#d4d4d8;margin:0 0 12px}
+  .hint{font-size:16px;line-height:1.5;color:#a1a1aa;margin:0 0 10px}
+  #pad{position:relative;width:100%;max-width:330px;aspect-ratio:1 / 1;
+    margin:4px auto 0;border-radius:50%;border:2px solid #3f3f46;
+    background:radial-gradient(circle at 50% 45%,#1d1d24 0%,#111116 72%);
+    touch-action:none;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;display:flex;
+    align-items:center;justify-content:center}
+  #pad:focus{outline:4px solid #facc15;outline-offset:3px}
+  #pad .cross{position:absolute;left:50%;top:50%;background:#26262e;
+    pointer-events:none}
+  #pad .cross.h{width:1px;height:62%;transform:translate(-50%,-50%)}
+  #pad .cross.v{height:1px;width:62%;transform:translate(-50%,-50%)}
+  #ball{width:98px;height:98px;border-radius:50%;background:#2b2b36;
+    border:2px solid #52525b;pointer-events:none;
+    transition:transform .12s ease-out}
+  #ball.drag{background:#1d4ed8;border-color:#60a5fa;transition:none}
 </style>
 </head>
 <body>
@@ -104,27 +120,36 @@ PHONE_UI = """<!DOCTYPE html>
 
   <section>
     <h2>الماوس</h2>
+    <p class="hint" id="padHint">حط صباعك جوه الدايرة واسحب. الماوس بيتحرك معاك.
+      ولو الدايرة مش مريحة، استخدم الأزرار اللي تحت.</p>
+    <div id="pad" tabindex="0" role="group"
+         aria-label="دايرة تحريك الماوس. حط صباعك جوه الدايرة واسحب."
+         aria-describedby="padHint">
+      <div class="cross h" aria-hidden="true"></div>
+      <div class="cross v" aria-hidden="true"></div>
+      <div id="ball" aria-hidden="true"></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <button type="button" id="speedSlow">حركة أبطأ</button>
+      <button type="button" id="speedFast" class="on">حركة أسرع</button>
+    </div>
+    <h2 style="margin-top:16px">أزرار التحريك</h2>
     <div class="grid g3" dir="ltr">
-      <div aria-hidden="true"></div>
+      <button type="button" data-act="move" data-dx="-1" data-dy="-1">فوق شمال</button>
       <button type="button" data-act="move" data-dx="0" data-dy="-1">فوق</button>
-      <div aria-hidden="true"></div>
+      <button type="button" data-act="move" data-dx="1" data-dy="-1">فوق يمين</button>
       <button type="button" data-act="move" data-dx="-1" data-dy="0">شمال</button>
       <button type="button" class="primary" data-act="click" data-button="left">دوس</button>
       <button type="button" data-act="move" data-dx="1" data-dy="0">يمين</button>
-      <div aria-hidden="true"></div>
+      <button type="button" data-act="move" data-dx="-1" data-dy="1">تحت شمال</button>
       <button type="button" data-act="move" data-dx="0" data-dy="1">تحت</button>
-      <div aria-hidden="true"></div>
+      <button type="button" data-act="move" data-dx="1" data-dy="1">تحت يمين</button>
     </div>
     <div class="grid g2" style="margin-top:10px">
       <button type="button" data-act="click" data-button="right">كليك يمين</button>
       <button type="button" data-act="click" data-button="left" data-count="2">دبل كليك</button>
       <button type="button" data-act="scroll" data-amount="1">سكرول لفوق</button>
       <button type="button" data-act="scroll" data-amount="-1">سكرول لتحت</button>
-    </div>
-    <h2 style="margin-top:16px">حجم حركة الماوس</h2>
-    <div class="grid g2">
-      <button type="button" id="stepSmall">خطوة صغيرة</button>
-      <button type="button" id="stepBig" class="on">خطوة كبيرة</button>
     </div>
   </section>
 
@@ -208,16 +233,22 @@ PHONE_UI = """<!DOCTYPE html>
 (function(){
   "use strict";
   var PIN = "";
-  var STEP_SMALL = 25;
-  var STEP_BIG = 140;
-  var STEP = STEP_BIG;
+  var STEP_SLOW = 30;
+  var STEP_FAST = 140;
+  var STEP = STEP_FAST;
+  var GAIN_SLOW = 1.3;
+  var GAIN_FAST = 3.0;
+  var GAIN = GAIN_FAST;
+  var MAX_SEND = 400;
+
   var live = document.getElementById("live");
   var gate = document.getElementById("gate");
   var app = document.getElementById("app");
-  var dot = document.getElementById("dot");
   var statusEl = document.getElementById("status");
   var txt = document.getElementById("txt");
   var openIn = document.getElementById("openIn");
+  var padEl = document.getElementById("pad");
+  var ballEl = document.getElementById("ball");
 
   function say(msg){
     live.textContent = "";
@@ -225,7 +256,7 @@ PHONE_UI = """<!DOCTYPE html>
   }
 
   function setOnline(on){
-    if(on){ dot.className = "dot on"; statusEl.innerHTML = '<span class="dot on"></span>متصل'; }
+    if(on){ statusEl.innerHTML = '<span class="dot on"></span>متصل'; }
     else { statusEl.innerHTML = '<span class="dot"></span>مش متصل'; }
   }
 
@@ -234,7 +265,6 @@ PHONE_UI = """<!DOCTYPE html>
     PIN = "";
     app.hidden = true;
     gate.hidden = false;
-    var p = document.getElementById("gateMsg");
     if(msg){ say(msg); }
     var el = document.getElementById("pin");
     if(el){ el.value = ""; el.focus(); }
@@ -246,7 +276,7 @@ PHONE_UI = """<!DOCTYPE html>
     ping();
   }
 
-  function post(payload, okMsg){
+  function post(payload, okMsg, quiet){
     payload.pin = PIN;
     fetch("/api/do", {
       method: "POST",
@@ -261,31 +291,125 @@ PHONE_UI = """<!DOCTYPE html>
         return;
       }
       setOnline(true);
-      if(navigator.vibrate){ try{ navigator.vibrate(18); }catch(e){} }
-      say(okMsg || j.say || "تم");
+      if(!quiet){
+        if(navigator.vibrate){ try{ navigator.vibrate(18); }catch(e){} }
+        say(okMsg || j.say || "تم");
+      }
     }).catch(function(){
       setOnline(false);
-      say("مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال وإن الفون على نفس الواي فاي.");
+      if(!quiet){ say("مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال وإن الفون على نفس الواي فاي."); }
     });
   }
 
   function ping(){
-    var u = "/api/ping?pin=" + encodeURIComponent(PIN);
-    fetch(u, {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
-      if(j && j.auth === false){ showGate("الرقم القديم مش شغال. اكتب الرقم الجديد اللي بيقوله الكمبيوتر."); return; }
-      setOnline(!!(j && j.ok));
-    }).catch(function(){ setOnline(false); });
+    fetch("/api/ping?pin=" + encodeURIComponent(PIN), {cache:"no-store"})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.auth === false){
+          showGate("الرقم القديم مش شغال. اكتب الرقم الجديد اللي بيقوله الكمبيوتر.");
+          return;
+        }
+        setOnline(!!(j && j.ok));
+      })
+      .catch(function(){ setOnline(false); });
   }
+
+  /* ---------------- trackball ---------------- */
+
+  var padActive = false, padCX = 0, padCY = 0, padR = 0;
+  var lastX = 0, lastY = 0, accX = 0, accY = 0, lastFlush = 0;
+
+  function pointOf(ev){
+    var t = ev.touches;
+    if(t && t.length){
+      var sx = 0, sy = 0;
+      for(var i = 0; i < t.length; i++){ sx += t[i].clientX; sy += t[i].clientY; }
+      return {x: sx / t.length, y: sy / t.length};
+    }
+    return {x: ev.clientX, y: ev.clientY};
+  }
+
+  function padStart(ev){
+    if(ev.cancelable){ ev.preventDefault(); }
+    var r = padEl.getBoundingClientRect();
+    padCX = r.left + r.width / 2;
+    padCY = r.top + r.height / 2;
+    padR = r.width / 2;
+    var p = pointOf(ev);
+    lastX = p.x; lastY = p.y;
+    padActive = true; accX = 0; accY = 0; lastFlush = 0;
+    ballEl.className = "drag";
+    if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
+  }
+
+  function padMove(ev){
+    if(!padActive){ return; }
+    if(ev.cancelable){ ev.preventDefault(); }
+    var p = pointOf(ev);
+    accX += (p.x - lastX) * GAIN;
+    accY += (p.y - lastY) * GAIN;
+    lastX = p.x; lastY = p.y;
+
+    var lim = Math.max(10, padR - 52);
+    var ox = p.x - padCX, oy = p.y - padCY;
+    if(ox > lim){ ox = lim; } else if(ox < -lim){ ox = -lim; }
+    if(oy > lim){ oy = lim; } else if(oy < -lim){ oy = -lim; }
+    ballEl.style.transform = "translate(" + ox + "px," + oy + "px)";
+
+    var now = Date.now();
+    if(now - lastFlush >= 45){ lastFlush = now; flushPad(); }
+  }
+
+  function clampSend(v){
+    if(v > MAX_SEND){ return MAX_SEND; }
+    if(v < -MAX_SEND){ return -MAX_SEND; }
+    return v;
+  }
+
+  function flushPad(){
+    var guard = 0;
+    while(guard++ < 6){
+      var dx = Math.round(accX), dy = Math.round(accY);
+      if(!dx && !dy){ return; }
+      var sx = clampSend(dx), sy = clampSend(dy);
+      accX -= sx; accY -= sy;
+      post({cmd:"move", dx: sx, dy: sy}, "", true);
+    }
+  }
+
+  function padEnd(){
+    if(!padActive){ return; }
+    padActive = false;
+    flushPad();
+    ballEl.className = "";
+    ballEl.style.transform = "";
+  }
+
+  if("ontouchstart" in window){
+    padEl.addEventListener("touchstart", padStart, {passive:false});
+    padEl.addEventListener("touchmove", padMove, {passive:false});
+    padEl.addEventListener("touchend", padEnd);
+    padEl.addEventListener("touchcancel", padEnd);
+  } else {
+    padEl.addEventListener("mousedown", padStart);
+    window.addEventListener("mousemove", padMove);
+    window.addEventListener("mouseup", padEnd);
+  }
+
+  /* ---------------- buttons ---------------- */
 
   document.addEventListener("click", function(ev){
     var b = ev.target.closest ? ev.target.closest("button[data-act]") : null;
     if(!b){ return; }
     var a = b.getAttribute("data-act");
     if(a === "move"){
-      var dx = Number(b.getAttribute("data-dx")) * STEP;
-      var dy = Number(b.getAttribute("data-dy")) * STEP;
-      var word = dy < 0 ? "فوق" : (dy > 0 ? "تحت" : (dx < 0 ? "شمال" : "يمين"));
-      post({cmd:"move", dx:dx, dy:dy}, word);
+      var mx = Number(b.getAttribute("data-dx"));
+      var my = Number(b.getAttribute("data-dy"));
+      var word;
+      if(my < 0){ word = mx < 0 ? "فوق شمال" : (mx > 0 ? "فوق يمين" : "فوق"); }
+      else if(my > 0){ word = mx < 0 ? "تحت شمال" : (mx > 0 ? "تحت يمين" : "تحت"); }
+      else { word = mx < 0 ? "شمال" : "يمين"; }
+      post({cmd:"move", dx: mx * STEP, dy: my * STEP}, word);
     } else if(a === "click"){
       var btn = b.getAttribute("data-button") || "left";
       var cnt = Number(b.getAttribute("data-count") || "1");
@@ -324,18 +448,19 @@ PHONE_UI = """<!DOCTYPE html>
     say("بجرب الاتصال");
   });
 
-  document.getElementById("stepSmall").addEventListener("click", function(){
-    STEP = STEP_SMALL;
-    document.getElementById("stepSmall").className = "on";
-    document.getElementById("stepBig").className = "";
-    say("خطوة صغيرة");
+  var slowBtn = document.getElementById("speedSlow");
+  var fastBtn = document.getElementById("speedFast");
+
+  slowBtn.addEventListener("click", function(){
+    STEP = STEP_SLOW; GAIN = GAIN_SLOW;
+    slowBtn.className = "on"; fastBtn.className = "";
+    say("حركة أبطأ");
   });
 
-  document.getElementById("stepBig").addEventListener("click", function(){
-    STEP = STEP_BIG;
-    document.getElementById("stepBig").className = "on";
-    document.getElementById("stepSmall").className = "";
-    say("خطوة كبيرة");
+  fastBtn.addEventListener("click", function(){
+    STEP = STEP_FAST; GAIN = GAIN_FAST;
+    fastBtn.className = "on"; slowBtn.className = "";
+    say("حركة أسرع");
   });
 
   document.getElementById("gateBtn").addEventListener("click", function(){
