@@ -3966,26 +3966,138 @@ def default_media_app():
     return prog
 
 
-def open_default_media():
-    """يفتح الميديا بالبرنامج الافتراضي، ولو مفيش بيرجع مجلد الموسيقى."""
+def _reg_query(key, value="/ve"):
+    """نقرا قيمة من الريجستري بأمر reg (من غير مكتبات زيادة)."""
+    try:
+        out = subprocess.run(["reg", "query", key, value],
+                             capture_output=True, timeout=6)
+    except Exception:
+        return ""
+    text = out.stdout.decode("mbcs" if os.name == "nt" else "utf-8", "replace")
+    for line in text.splitlines():
+        if "REG_SZ" in line:
+            got = line.split("REG_SZ", 1)[1].strip()
+            if got:
+                return got
+    return ""
+
+
+def _exe_from_command(cmd):
+    """نطلع مسار البرنامج من سطر الأمر اللي في الريجستري."""
+    cmd = str(cmd or "").strip()
+    if not cmd:
+        return ""
+    if cmd[0] == '"':
+        end = cmd.find('"', 1)
+        return cmd[1:end] if end > 1 else ""
+    low = cmd.lower()
+    idx = low.find(".exe")
+    if idx < 0:
+        return ""
+    return cmd[:idx + 4].strip().strip('"')
+
+
+MEDIA_PLAYERS = ("mpc-hc64.exe", "mpc-hc.exe", "vlc.exe",
+                 "PotPlayerMini64.exe", "mpv.exe", "wmplayer.exe")
+
+MEDIA_SUBPATHS = ("Windows Media Player" + os.sep + "wmplayer.exe",
+                  "VideoLAN" + os.sep + "VLC" + os.sep + "vlc.exe",
+                  "MPC-HC" + os.sep + "mpc-hc64.exe",
+                  "MPC-HC" + os.sep + "mpc-hc.exe",
+                  "DAUM" + os.sep + "PotPlayer" + os.sep
+                  + "PotPlayerMini64.exe")
+
+
+def media_launch_target():
+    """(نوع، قيمة): ('exe', مسار برنامج) أو ('uri', لينك) أو ('', '').
+
+    بنجيب البرنامج نفسه اللي ويندوز مسجله، مش بنبعت اسم ProgId كأنه ملف -
+    ده اللي كان بيطلع رسالة "Windows cannot find".
+    """
     prog = default_media_app()
-    if prog:
-        low = prog.lower()
+    if prog and "!" in prog:
+        return ("uri", "shell:AppsFolder" + os.sep + prog)
+    if prog and not prog.lower().startswith("appx"):
+        for root in ("HKEY_CLASSES_ROOT",
+                     "HKEY_CURRENT_USER" + os.sep + "Software" + os.sep
+                     + "Classes"):
+            cmd = _reg_query(root + os.sep + prog + os.sep + "shell" + os.sep
+                             + "open" + os.sep + "command")
+            exe = _exe_from_command(cmd)
+            if exe:
+                exe = os.path.expandvars(exe)
+                if os.path.basename(exe).lower() == "launchwinapp.exe":
+                    continue
+                if os.path.exists(exe):
+                    return ("exe", exe)
+    for name in MEDIA_PLAYERS:
+        for root in ("HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"):
+            got = _reg_query(root + os.sep + "SOFTWARE" + os.sep + "Microsoft"
+                             + os.sep + "Windows" + os.sep
+                             + "CurrentVersion" + os.sep + "App Paths"
+                             + os.sep + name)
+            got = os.path.expandvars(str(got or "").strip().strip('"'))
+            if got and os.path.exists(got):
+                return ("exe", got)
+    for base in (os.environ.get("ProgramFiles", ""),
+                 os.environ.get("ProgramFiles(x86)", ""),
+                 os.environ.get("LOCALAPPDATA", ""),
+                 os.environ.get("SystemRoot", "")):
+        if not base:
+            continue
+        for sub in MEDIA_SUBPATHS:
+            path = os.path.join(base, sub)
+            if os.path.exists(path):
+                return ("exe", path)
+    # آخر حل: اختصار مشغل في قائمة ابدأ
+    for base in (os.environ.get("ProgramData", ""),
+                 os.environ.get("APPDATA", "")):
+        if not base:
+            continue
+        root = os.path.join(base, "Microsoft", "Windows", "Start Menu",
+                            "Programs")
+        if not os.path.isdir(root):
+            continue
+        for dirpath, _dirs, files in os.walk(root):
+            for f in files:
+                low = f.lower()
+                if not low.endswith(".lnk"):
+                    continue
+                if ("media player classic" in low or low.startswith("vlc")
+                        or "potplayer" in low or "mpc-hc" in low
+                        or "windows media player" in low):
+                    return ("lnk", os.path.join(dirpath, f))
+    return ("", "")
+
+
+def open_default_media():
+    """بيفتح مشغل الميديا الافتراضي من غير أي اسم ملف مخترع."""
+    kind, target = media_launch_target()
+    if kind == "exe":
         try:
-            if "!" in prog:
-                subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + prog])
-                return "بفتح البرنامج الافتراضي"
-            subprocess.Popen(["cmd", "/c", "start", "", prog])
-            return "بفتح البرنامج الافتراضي"
-        except Exception:
-            pass
-    for target in ("shell:MusicLibrary", "mswindowsmusic:"):
+            subprocess.Popen([target], close_fds=True)
+            return "بفتح " + os.path.basename(target)
+        except Exception as exc:
+            DIAG.add("ERR", "open player %r: %r" % (target, exc))
+    if kind == "uri":
+        try:
+            subprocess.Popen(["explorer.exe", target])
+            return "بفتح المشغل"
+        except Exception as exc:
+            DIAG.add("ERR", "open uri %r: %r" % (target, exc))
+    if kind == "lnk":
         try:
             os.startfile(target)
+            return "بفتح المشغل"
+        except Exception as exc:
+            DIAG.add("ERR", "open lnk %r: %r" % (target, exc))
+    for uri in ("mswindowsmusic:", "shell:MusicLibrary"):
+        try:
+            os.startfile(uri)
             return "بفتح الموسيقى"
         except Exception:
             continue
-    raise ActionError("مش لاقي برنامج ميديا افتراضي")
+    raise ActionError("مش لاقي مشغل ميديا على الجهاز")
 
 
 class WindowsPC(object):
