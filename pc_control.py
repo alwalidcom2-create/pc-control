@@ -5401,18 +5401,44 @@ def run_window(app, pc):
     neon_small = tkfont.Font(family="Segoe UI", size=13, weight="bold")
     neon_big = tkfont.Font(family="Segoe UI", size=26, weight="bold")
 
-    # شريط البراند زي الفون
-    brand = tk.Frame(root, bg=BG, highlightthickness=2,
-                     highlightbackground="#38bdf8", bd=0)
-    brand.pack(padx=26, pady=(18, 10))
-    inner = tk.Frame(brand, bg=BG)
-    inner.pack(padx=18, pady=6)
-    tk.Label(inner, text="تصميم", font=neon_small, bg=BG,
-             fg="#bfe9ff").pack(side="left", padx=8)
-    tk.Label(inner, text="وليد فتحي", font=neon_big, bg=BG,
-             fg="#ffffff").pack(side="left", padx=6)
-    tk.Label(inner, text="\"أبو نور\"", font=neon_small, bg=BG,
-             fg="#eaf9ff").pack(side="left", padx=8)
+    # شريط البراند: بنرسمه بإيدينا على كانفس بمكان محسوب لكل كلمة،
+    # عشان ترتيب الكلمات ميتقلبش من ترتيب تِك الداخلي.
+    brand = tk.Frame(root, bg=BG, bd=0)
+    brand.pack(fill="x", padx=26, pady=(16, 8))
+    brand_cv = tk.Canvas(brand, height=94, bg=BG, highlightthickness=0,
+                         bd=0, takefocus=0)
+    brand_cv.pack(fill="x")
+
+    f_word = tkfont.Font(family="Segoe UI", size=15, weight="bold")
+    f_name = tkfont.Font(family="Segoe UI", size=27, weight="bold")
+
+    def draw_brand(event=None):
+        try:
+            brand_cv.delete("all")
+            w = int(brand_cv.winfo_width() or 0)
+            if w < 80:
+                w = 760
+            h = 94
+            brand_cv.create_rectangle(2, 2, w - 3, h - 3,
+                                      outline="#38bdf8", width=2)
+            brand_cv.create_rectangle(8, 8, w - 9, h - 9,
+                                      outline="#123a5e", width=1)
+            parts = [("تصميم", f_word, "#bfe9ff"),
+                     ("وليد فتحي", f_name, "#ffffff"),
+                     ("\"أبو نور\"", f_word, "#eaf9ff")]
+            gap = 16
+            widths = [f.measure(t) for (t, f, c) in parts]
+            total = sum(widths) + gap * (len(parts) - 1)
+            x = max(14, (w - total) / 2.0)
+            for (txt, fnt, col), wd in zip(parts, widths):
+                brand_cv.create_text(x, h / 2.0, text=txt, font=fnt,
+                                     fill=col, anchor="w")
+                x += wd + gap
+        except Exception:
+            pass
+
+    brand_cv.bind("<Configure>", draw_brand)
+    root.after(80, draw_brand)
 
     tk.Label(root, text="افتح اللينك ده من الفون (نفس الواي فاي، مفيش نت مطلوب)",
              font=mid, bg=BG, fg="#d4d4d8").pack(pady=(2, 6))
@@ -5453,8 +5479,9 @@ def run_window(app, pc):
     tk.Label(root, textvariable=mac_var, font=("Consolas", 10), bg="#0b0b0d",
              fg="#8b8b98").pack(pady=(8, 0))
 
-    opt = tk.Frame(root, bg="#0b0b0d")
-    opt.pack(pady=(10, 0))
+    opt = tk.Frame(root, bg=BG, highlightthickness=1,
+                   highlightbackground="#123a5e", bd=0)
+    opt.pack(pady=(10, 0), padx=26)
 
     auto_var = tk.StringVar(
         value=("يشتغل مع الويندوز: شغال" if autostart_state()
@@ -5476,14 +5503,18 @@ def run_window(app, pc):
                 pass
 
     tk.Button(opt, textvariable=auto_var,
-              font=("Segoe UI", 10, "bold"), bg="#0d2a1b", fg="#b8ffd4",
+              font=("Segoe UI", 11, "bold"), bg="#0d2a1b", fg="#b8ffd4",
               activebackground="#124a2d", activeforeground="#fff",
-              relief="flat", bd=0, padx=12, pady=6,
-              command=auto_click).pack(side="right", padx=4)
+              relief="flat", bd=0, padx=14, pady=7, cursor="hand2",
+              highlightthickness=1, highlightbackground="#22c55e",
+              command=auto_click).pack(side="right", padx=6, pady=4)
 
     stat_var = tk.StringVar(value="طلبات/ثانية: 0.0   اتصالات مفتوحة: 0")
-    tk.Label(root, textvariable=stat_var, font=("Consolas", 10), bg="#0b0b0d",
-             fg="#7dd3fc").pack(pady=(8, 0))
+    stat_card = tk.Frame(root, bg="#070d16", highlightthickness=1,
+                         highlightbackground="#1e3a5f", bd=0)
+    stat_card.pack(pady=(8, 0), padx=26)
+    tk.Label(stat_card, textvariable=stat_var, font=("Consolas", 10),
+             bg="#070d16", fg="#7dd3fc").pack(padx=12, pady=5)
 
     def stat_tick():
         try:
@@ -5556,12 +5587,13 @@ def run_window(app, pc):
             pass
 
     def neon_btn(parent, text, cmd):
-        return tk.Button(parent, text=text, font=mid, command=cmd,
-                         bg="#0e2a44", fg="#eaf9ff",
-                         activebackground="#123a5e", activeforeground="#ffffff",
-                         relief="flat", padx=18, pady=10, bd=0,
-                         highlightthickness=1,
-                         highlightbackground="#38bdf8")
+        b = tk.Button(parent, text=text, font=("Segoe UI", 14, "bold"),
+                      command=cmd, bg="#0b1220", fg="#bfe9ff",
+                      activebackground="#123a5e", activeforeground="#ffffff",
+                      relief="flat", padx=18, pady=10, bd=0, cursor="hand2",
+                      highlightthickness=2, highlightbackground="#38bdf8",
+                      highlightcolor="#7dd3fc")
+        return b
 
     neon_btn(buttons, "تغيير الرقم", change_pin).pack(side="right", padx=8)
     neon_btn(buttons, "انسخ اللينك", copy_link).pack(side="right", padx=8)
