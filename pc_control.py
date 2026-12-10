@@ -2796,6 +2796,8 @@ MOUSEEVENTF_MIDDLEDOWN = 0x0020
 MOUSEEVENTF_MIDDLEUP = 0x0040
 MOUSEEVENTF_WHEEL = 0x0800
 MOUSEEVENTF_HWHEEL = 0x1000
+MOUSEEVENTF_ABSOLUTE = 0x8000
+MOUSEEVENTF_VIRTUALDESK = 0x4000
 
 VK = {
     "enter": 0x0D, "return": 0x0D, "tab": 0x09, "esc": 0x1B, "escape": 0x1B,
@@ -2878,6 +2880,54 @@ def _key_in(vk=0, scan=0, flags=0):
     inp.type = INPUT_KEYBOARD
     inp.u.ki = _KEYBDINPUT(wVk=vk, wScan=scan, dwFlags=flags, time=0, dwExtraInfo=0)
     return inp
+
+
+_SCAN_FALLBACK = {
+    0x20: 0x39, 0x0D: 0x1C, 0x09: 0x0F, 0x1B: 0x01, 0x08: 0x0E,
+    0x25: 0x4B, 0x26: 0x48, 0x27: 0x4D, 0x28: 0x50, 0x2E: 0x53,
+    0x24: 0x47, 0x23: 0x4F, 0x21: 0x49, 0x22: 0x51, 0x2D: 0x52,
+    0x10: 0x2A, 0x11: 0x1D, 0x12: 0x38,
+}
+
+
+def _vk_scan(vk):
+    """سكان كود للمفتاح، زي الكيبورد الحقيقي."""
+    if not vk:
+        return 0
+    if _user32 is not None:
+        try:
+            return int(_user32.MapVirtualKeyW(int(vk), 0)) & 0xFF
+        except Exception:
+            pass
+    return _SCAN_FALLBACK.get(int(vk), 0)
+
+
+def _char_vk(ch):
+    """حرف -> (vk, محتاج شيفت؟) و(0, False) لو مفيش مفتاح حقيقي زي العربي."""
+    if not ch or len(ch) != 1:
+        return 0, False
+    o = ord(ch)
+    if o < 0x20 or o > 0x7E:
+        return 0, False
+    if _user32 is not None:
+        try:
+            r = int(_user32.VkKeyScanW(o))
+            if r != -1 and (r & 0xFF) not in (0, 0xFF):
+                return (r & 0xFF), bool(r & 0x0100)
+        except Exception:
+            pass
+    low = ch.lower()
+    if "a" <= low <= "z":
+        return ord(low.upper()), ch.isupper()
+    if "0" <= ch <= "9":
+        return ord(ch), False
+    if ch == " ":
+        return 0x20, False
+    sym = {"-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD, ";": 0xBA, "'": 0xDE,
+           ",": 0xBC, ".": 0xBE, "/": 0xBF, "\\": 0xDC, "`": 0xC0}
+    if ch in sym:
+        return sym[ch], False
+    return 0, False
 
 
 def _mouse_in(dx=0, dy=0, data=0, flags=0):
@@ -3423,6 +3473,14 @@ class WindowsPC(object):
         elif py > sh - 1:
             py = sh - 1
         _user32.SetCursorPos(px, py)
+        try:
+            ax = int(round(px * 65535.0 / max(1, sw - 1)))
+            ay = int(round(py * 65535.0 / max(1, sh - 1)))
+            _send([_mouse_in(dx=ax, dy=ay,
+                             flags=MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE
+                             | MOUSEEVENTF_VIRTUALDESK)])
+        except Exception:
+            pass
 
     def click(self, button="left", count=1):
         table = {"left": (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
@@ -3443,8 +3501,9 @@ class WindowsPC(object):
 
     def _tap(self, vk):
         ext = KEYEVENTF_EXTENDEDKEY if vk in EXTENDED_KEYS else 0
-        _send([_key_in(vk=vk, flags=ext),
-               _key_in(vk=vk, flags=ext | KEYEVENTF_KEYUP)])
+        sc = _vk_scan(vk)
+        _send([_key_in(vk=vk, scan=sc, flags=ext),
+               _key_in(vk=vk, scan=sc, flags=ext | KEYEVENTF_KEYUP)])
 
     def tap(self, name):
         key = str(name).strip().lower()
@@ -3461,11 +3520,13 @@ class WindowsPC(object):
                 raise ActionError("مفتاح مش معروف: %s" % p)
         mods = [VK[p] for p in parts[:-1]]
         last = VK[parts[-1]]
-        seq = [_key_in(vk=m) for m in mods]
-        seq.append(_key_in(vk=last))
-        seq.append(_key_in(vk=last, flags=KEYEVENTF_KEYUP))
+        lsc = _vk_scan(last)
+        lext = KEYEVENTF_EXTENDEDKEY if last in EXTENDED_KEYS else 0
+        seq = [_key_in(vk=m, scan=_vk_scan(m)) for m in mods]
+        seq.append(_key_in(vk=last, scan=lsc, flags=lext))
+        seq.append(_key_in(vk=last, scan=lsc, flags=lext | KEYEVENTF_KEYUP))
         for m in reversed(mods):
-            seq.append(_key_in(vk=m, flags=KEYEVENTF_KEYUP))
+            seq.append(_key_in(vk=m, scan=_vk_scan(m), flags=KEYEVENTF_KEYUP))
         _send(seq)
 
     def type_text(self, text):
@@ -3474,12 +3535,27 @@ class WindowsPC(object):
             text = text[:4000]
         chunk = []
         for ch in text:
-            if ch == "\n":
-                chunk += [_key_in(vk=0x0D), _key_in(vk=0x0D, flags=KEYEVENTF_KEYUP)]
-            elif ch == "\t":
-                chunk += [_key_in(vk=0x09), _key_in(vk=0x09, flags=KEYEVENTF_KEYUP)]
-            elif ch == "\r":
+            if ch == "\n" or ch == "\r":
+                sc = _vk_scan(0x0D)
+                chunk += [_key_in(vk=0x0D, scan=sc),
+                          _key_in(vk=0x0D, scan=sc, flags=KEYEVENTF_KEYUP)]
                 continue
+            if ch == "\t":
+                sc = _vk_scan(0x09)
+                chunk += [_key_in(vk=0x09, scan=sc),
+                          _key_in(vk=0x09, scan=sc, flags=KEYEVENTF_KEYUP)]
+                continue
+            vk, need_shift = _char_vk(ch)
+            if vk:
+                sc = _vk_scan(vk)
+                if need_shift:
+                    ssc = _vk_scan(0x10)
+                    chunk.append(_key_in(vk=0x10, scan=ssc))
+                chunk.append(_key_in(vk=vk, scan=sc))
+                chunk.append(_key_in(vk=vk, scan=sc, flags=KEYEVENTF_KEYUP))
+                if need_shift:
+                    chunk.append(_key_in(vk=0x10, scan=ssc,
+                                         flags=KEYEVENTF_KEYUP))
             else:
                 for unit in _utf16_units(ch):
                     chunk.append(_key_in(scan=unit, flags=KEYEVENTF_UNICODE))
