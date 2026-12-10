@@ -463,6 +463,7 @@ PHONE_UI = """<!DOCTYPE html>
         <div class="kbar" id="kbar">
           <button type="button" class="kico" data-kb="browser" aria-label="المتصفح"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z"/></svg></button>
           <button type="button" class="kico" data-kb="home" aria-label="الملفات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.5 10.4V20h11v-9.6"/></svg></button>
+          <button type="button" class="kico" id="playBtn" aria-label="تشغيل">▶</button>
           <button type="button" class="kico" data-kb="player" aria-label="مشغل الميديا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.3l5.2 2.7-5.2 2.7z" fill="currentColor" stroke="none"/></svg></button>
           <button type="button" class="kico" data-kb="rew" aria-label="لورا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6.5 4.5 12l7 5.5z" fill="currentColor" stroke="none"/><path d="M20.5 6.5 13.5 12l7 5.5z" fill="currentColor" stroke="none"/></svg></button>
           <button type="button" class="kico" data-kb="prev" aria-label="اللي قبله"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5v14"/><path d="M19.5 5.6 8.6 12l10.9 6.4z" fill="currentColor" stroke="none"/></svg></button>
@@ -1580,13 +1581,45 @@ PHONE_UI = """<!DOCTYPE html>
     browser: {cmd: "open", target: "https://www.google.com", msg: "بفتح المتصفح"},
     home: {cmd: "open", target: "shell:MyComputerFolder", msg: "بفتح الملفات"},
     player: {cmd: "open", target: "player", msg: "بفتح المشغل"},
-    volup: {cmd: "media", media: "volume_up", msg: "الصوت أعلى", hold: true},
-    voldown: {cmd: "media", media: "volume_down", msg: "الصوت أوطى", hold: true},
+    volup: {cmd: "volume_step", delta: 4, msg: "الصوت أعلى", hold: true},
+    voldown: {cmd: "volume_step", delta: -4, msg: "الصوت أوطى", hold: true},
     prev: {cmd: "media", media: "prev", msg: "اللي قبله"},
     next: {cmd: "media", media: "next", msg: "اللي بعده"},
     rew: {cmd: "combo", combo: "ctrl+shift+left", msg: "لورا", hold: true},
     ff: {cmd: "combo", combo: "ctrl+shift+right", msg: "لقدام", hold: true}
   };
+
+  var mediaPlaying = false;
+
+  function paintPlay(){
+    var b = document.getElementById("playBtn");
+    if(!b){ return; }
+    b.textContent = mediaPlaying ? "⏸" : "▶";
+    b.setAttribute("aria-label", mediaPlaying ? "وقف" : "تشغيل");
+    b.className = mediaPlaying ? "kico on" : "kico";
+  }
+
+  (function(){
+    var b = document.getElementById("playBtn");
+    if(!b){ return; }
+    b.addEventListener("click", function(){
+      var want = mediaPlaying ? "paused" : "playing";
+      fetch("/api/do", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({cmd: "media_toggle", state: mediaPlaying, pin: PIN}),
+        cache: "no-store"
+      }).then(function(r){ return r.json(); }).then(function(j){
+        if(j && j.ok){
+          mediaPlaying = !!j.playing;
+          paintPlay();
+          say(j.say || "");
+        } else {
+          say((j && j.error) || "مش قادر");
+        }
+      }).catch(function(){ say("مش قادر"); });
+    });
+  })();
 
   function bindKbar(){
     var bar = document.getElementById("kbar");
@@ -2866,6 +2899,53 @@ def screen_size():
         return 0, 0
 
 
+def default_media_app():
+    """البرنامج الافتراضي اللي ويندوز بيفتح بيه الميديا (من غير ما نفتح WMP)."""
+    exts = (".mp4", ".mp3", ".mkv", ".m4a", ".avi")
+    prog = ""
+    for ext in exts:
+        try:
+            out = subprocess.run(
+                ["reg", "query",
+                 "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion"
+                 "\\Explorer\\FileExts\\%s\\UserChoice" % ext,
+                 "/v", "ProgId"],
+                capture_output=True, timeout=6)
+            text = out.stdout.decode("mbcs" if os.name == "nt" else "utf-8",
+                                     "replace")
+            if "ProgId" in text:
+                part = text.split("ProgId")[-1]
+                part = part.replace("REG_SZ", " ").strip()
+                if part:
+                    prog = part.split()[0]
+                    break
+        except Exception:
+            continue
+    return prog
+
+
+def open_default_media():
+    """يفتح الميديا بالبرنامج الافتراضي، ولو مفيش بيرجع مجلد الموسيقى."""
+    prog = default_media_app()
+    if prog:
+        low = prog.lower()
+        try:
+            if "!" in prog:
+                subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + prog])
+                return "بفتح البرنامج الافتراضي"
+            subprocess.Popen(["cmd", "/c", "start", "", prog])
+            return "بفتح البرنامج الافتراضي"
+        except Exception:
+            pass
+    for target in ("shell:MusicLibrary", "mswindowsmusic:"):
+        try:
+            os.startfile(target)
+            return "بفتح الموسيقى"
+        except Exception:
+            continue
+    raise ActionError("مش لاقي برنامج ميديا افتراضي")
+
+
 class WindowsPC(object):
     name = "windows"
 
@@ -2974,15 +3054,7 @@ class WindowsPC(object):
             raise ActionError("مفيش حاجة مكتوبة")
         low = target.lower()
         if low in ("player", "media_player"):
-            # مشغل الميديا الافتراضي: Media Player الجديد، وبعده القديم، وبعده مجلد الموسيقى
-            last = None
-            for t in ("mswindowsmusic:", "wmplayer.exe", "shell:MusicLibrary"):
-                try:
-                    os.startfile(t)
-                    return
-                except Exception as exc:
-                    last = exc
-            raise ActionError("مش لاقي مشغل ميديا (%s)" % last)
+            return open_default_media()
         if low == "browser":
             target = "https://www.google.com"
             low = target.lower()
@@ -4017,11 +4089,17 @@ def run_action(pc, data):
     if cmd == "lock":
         pc.lock()
         return "بيقفل"
+    if cmd == "media_toggle":
+        pc.media("play_pause")
+        app_state = data.get("state")
+        playing = not bool(app_state)
+        return {"ok": True, "say": "شغال" if playing else "وقف",
+                "playing": playing}
     if cmd == "media":
         pc.media(data.get("media"))
         return "تم"
     if cmd == "volume_step":
-        delta = _int(data.get("delta"), 2, -50, 50)
+        delta = _int(data.get("delta"), 4, -50, 50)
         state = audio_state()
         if state is None:
             pc.media("volume_up" if delta > 0 else "volume_down")
@@ -4576,6 +4654,13 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         app.hits += 1
+        if isinstance(msg, dict):
+            out = {"ok": True}
+            out.update(msg)
+            app.last = "%s  (%s)" % (out.get("say") or "",
+                                     time.strftime("%H:%M:%S"))
+            self._json(200, out)
+            return
         app.last = "%s  (%s)" % (msg, time.strftime("%H:%M:%S"))
         self._json(200, {"ok": True, "say": msg})
 
