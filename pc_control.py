@@ -68,6 +68,7 @@ PHONE_UI = """<!DOCTYPE html>
   button.on{border-color:#facc15;box-shadow:0 0 0 2px #facc15 inset}
   button.primary{background:#1d4ed8;border-color:#2563eb}
   button.danger{background:#7f1d1d;border-color:#991b1b}
+  button.small{min-height:58px;font-size:17px;font-weight:600;background:#181820;color:#c4c4cc;border-color:#33333c}
   button:focus{outline:4px solid #facc15;outline-offset:2px}
   input,textarea{width:100%;background:#0b0b0d;color:#f4f4f5;
     border:1px solid #3f3f46;border-radius:14px;padding:14px;font-size:20px;
@@ -120,36 +121,40 @@ PHONE_UI = """<!DOCTYPE html>
 
   <section>
     <h2>الماوس</h2>
-    <p class="hint" id="padHint">حط صباعك جوه الدايرة واسحب. الماوس بيتحرك معاك.
-      ولو الدايرة مش مريحة، استخدم الأزرار اللي تحت.</p>
+    <p class="hint" id="padHint">حط صباعك جوه الدايرة واسحب، الماوس بيتحرك معاك.
+      وعشان تدوس، ارفع صباعك ودوس دوسة خفيفة على الدايرة.</p>
     <div id="pad" tabindex="0" role="group"
-         aria-label="دايرة تحريك الماوس. حط صباعك جوه الدايرة واسحب."
+         aria-label="دايرة تحريك الماوس. اسحب للتحريك، ودوس دوسة خفيفة للضغط."
          aria-describedby="padHint">
       <div class="cross h" aria-hidden="true"></div>
       <div class="cross v" aria-hidden="true"></div>
       <div id="ball" aria-hidden="true"></div>
     </div>
-    <div class="grid g2" style="margin-top:12px">
-      <button type="button" id="speedSlow">حركة أبطأ</button>
-      <button type="button" id="speedFast" class="on">حركة أسرع</button>
+    <div class="grid g3" style="margin-top:12px">
+      <button type="button" id="speedSlow">أبطأ</button>
+      <button type="button" id="speedMid" class="on">متوسطة</button>
+      <button type="button" id="speedFast">أسرع</button>
     </div>
     <h2 style="margin-top:16px">أزرار التحريك</h2>
     <div class="grid g3" dir="ltr">
-      <button type="button" data-act="move" data-dx="-1" data-dy="-1">فوق شمال</button>
+      <div aria-hidden="true"></div>
       <button type="button" data-act="move" data-dx="0" data-dy="-1">فوق</button>
-      <button type="button" data-act="move" data-dx="1" data-dy="-1">فوق يمين</button>
+      <div aria-hidden="true"></div>
       <button type="button" data-act="move" data-dx="-1" data-dy="0">شمال</button>
       <button type="button" class="primary" data-act="click" data-button="left">دوس</button>
       <button type="button" data-act="move" data-dx="1" data-dy="0">يمين</button>
-      <button type="button" data-act="move" data-dx="-1" data-dy="1">تحت شمال</button>
+      <div aria-hidden="true"></div>
       <button type="button" data-act="move" data-dx="0" data-dy="1">تحت</button>
-      <button type="button" data-act="move" data-dx="1" data-dy="1">تحت يمين</button>
+      <div aria-hidden="true"></div>
     </div>
     <div class="grid g2" style="margin-top:10px">
-      <button type="button" data-act="click" data-button="right">كليك يمين</button>
-      <button type="button" data-act="click" data-button="left" data-count="2">دبل كليك</button>
       <button type="button" data-act="scroll" data-amount="1">سكرول لفوق</button>
       <button type="button" data-act="scroll" data-amount="-1">سكرول لتحت</button>
+    </div>
+    <h2 style="margin-top:16px">أزرار تانية للماوس</h2>
+    <div class="grid g2">
+      <button type="button" class="small" data-act="click" data-button="right">كليك يمين</button>
+      <button type="button" class="small" data-act="click" data-button="left" data-count="2">دبل كليك</button>
     </div>
   </section>
 
@@ -233,12 +238,10 @@ PHONE_UI = """<!DOCTYPE html>
 (function(){
   "use strict";
   var PIN = "";
-  var STEP_SLOW = 30;
-  var STEP_FAST = 140;
-  var STEP = STEP_FAST;
-  var GAIN_SLOW = 1.3;
-  var GAIN_FAST = 3.0;
-  var GAIN = GAIN_FAST;
+  var STEP_SLOW = 30, STEP_MID = 70, STEP_FAST = 140;
+  var GAIN_SLOW = 1.0, GAIN_MID = 1.8, GAIN_FAST = 3.2;
+  var STEP = STEP_MID;
+  var GAIN = GAIN_MID;
   var MAX_SEND = 400;
 
   var live = document.getElementById("live");
@@ -276,7 +279,7 @@ PHONE_UI = """<!DOCTYPE html>
     ping();
   }
 
-  function post(payload, okMsg, quiet){
+  function post(payload, okMsg, quiet, onOk){
     payload.pin = PIN;
     fetch("/api/do", {
       method: "POST",
@@ -295,6 +298,7 @@ PHONE_UI = """<!DOCTYPE html>
         if(navigator.vibrate){ try{ navigator.vibrate(18); }catch(e){} }
         say(okMsg || j.say || "تم");
       }
+      if(onOk){ onOk(); }
     }).catch(function(){
       setOnline(false);
       if(!quiet){ say("مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال وإن الفون على نفس الواي فاي."); }
@@ -318,6 +322,8 @@ PHONE_UI = """<!DOCTYPE html>
 
   var padActive = false, padCX = 0, padCY = 0, padR = 0;
   var lastX = 0, lastY = 0, accX = 0, accY = 0, lastFlush = 0;
+  var padFromX = 0, padFromY = 0, padMoved = false;
+  var TAP_SLOP = 12;
 
   function pointOf(ev){
     var t = ev.touches;
@@ -337,6 +343,8 @@ PHONE_UI = """<!DOCTYPE html>
     padR = r.width / 2;
     var p = pointOf(ev);
     lastX = p.x; lastY = p.y;
+    padFromX = p.x; padFromY = p.y;
+    padMoved = false;
     padActive = true; accX = 0; accY = 0; lastFlush = 0;
     ballEl.className = "drag";
     if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
@@ -346,6 +354,9 @@ PHONE_UI = """<!DOCTYPE html>
     if(!padActive){ return; }
     if(ev.cancelable){ ev.preventDefault(); }
     var p = pointOf(ev);
+    if(Math.abs(p.x - padFromX) > TAP_SLOP || Math.abs(p.y - padFromY) > TAP_SLOP){
+      padMoved = true;
+    }
     accX += (p.x - lastX) * GAIN;
     accY += (p.y - lastY) * GAIN;
     lastX = p.x; lastY = p.y;
@@ -383,6 +394,9 @@ PHONE_UI = """<!DOCTYPE html>
     flushPad();
     ballEl.className = "";
     ballEl.style.transform = "";
+    if(!padMoved){
+      post({cmd:"click", button:"left", count:1}, "دوس");
+    }
   }
 
   if("ontouchstart" in window){
@@ -431,10 +445,22 @@ PHONE_UI = """<!DOCTYPE html>
     }
   });
 
-  document.getElementById("sendText").addEventListener("click", function(){
+  function sendTyped(){
     var v = txt.value;
     if(!v){ say("مفيش كلام مكتوب"); return; }
-    post({cmd:"type", text:v}, "اتكتب على الكمبيوتر");
+    post({cmd:"type", text:v}, "اتكتب على الكمبيوتر", false, function(){
+      txt.value = "";
+      try { txt.focus(); } catch(e){}
+    });
+  }
+
+  document.getElementById("sendText").addEventListener("click", sendTyped);
+
+  txt.addEventListener("keydown", function(ev){
+    if(ev.key === "Enter" && !ev.shiftKey){
+      ev.preventDefault();
+      sendTyped();
+    }
   });
 
   document.getElementById("openBtn").addEventListener("click", function(){
@@ -448,20 +474,24 @@ PHONE_UI = """<!DOCTYPE html>
     say("بجرب الاتصال");
   });
 
-  var slowBtn = document.getElementById("speedSlow");
-  var fastBtn = document.getElementById("speedFast");
+  var speedBtns = {
+    slow: document.getElementById("speedSlow"),
+    mid: document.getElementById("speedMid"),
+    fast: document.getElementById("speedFast")
+  };
 
-  slowBtn.addEventListener("click", function(){
-    STEP = STEP_SLOW; GAIN = GAIN_SLOW;
-    slowBtn.className = "on"; fastBtn.className = "";
-    say("حركة أبطأ");
-  });
+  function setSpeed(which){
+    if(which === "slow"){ STEP = STEP_SLOW; GAIN = GAIN_SLOW; say("حركة أبطأ"); }
+    else if(which === "fast"){ STEP = STEP_FAST; GAIN = GAIN_FAST; say("حركة أسرع"); }
+    else { STEP = STEP_MID; GAIN = GAIN_MID; say("حركة متوسطة"); }
+    speedBtns.slow.className = which === "slow" ? "on" : "";
+    speedBtns.mid.className = which === "mid" ? "on" : "";
+    speedBtns.fast.className = which === "fast" ? "on" : "";
+  }
 
-  fastBtn.addEventListener("click", function(){
-    STEP = STEP_FAST; GAIN = GAIN_FAST;
-    fastBtn.className = "on"; slowBtn.className = "";
-    say("حركة أسرع");
-  });
+  speedBtns.slow.addEventListener("click", function(){ setSpeed("slow"); });
+  speedBtns.mid.addEventListener("click", function(){ setSpeed("mid"); });
+  speedBtns.fast.addEventListener("click", function(){ setSpeed("fast"); });
 
   document.getElementById("gateBtn").addEventListener("click", function(){
     var v = document.getElementById("pin").value.replace(/[^0-9]/g, "");
