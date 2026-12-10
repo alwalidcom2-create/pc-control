@@ -4981,8 +4981,8 @@ def run_window(app, pc):
         return idle_forever()
     root.title("%s - الكمبيوتر" % APP_TITLE)
     root.configure(bg="#0b0b0d")
-    root.geometry("820x600")
-    root.minsize(620, 460)
+    root.geometry("900x860")
+    root.minsize(720, 620)
 
     big = tkfont.Font(family="Segoe UI", size=30, weight="bold")
     mid = tkfont.Font(family="Segoe UI", size=17)
@@ -4994,15 +4994,17 @@ def run_window(app, pc):
     neon_big = tkfont.Font(family="Segoe UI", size=26, weight="bold")
 
     # شريط البراند زي الفون
-    brand = tk.Frame(root, bg=BG, highlightthickness=1,
+    brand = tk.Frame(root, bg=BG, highlightthickness=2,
                      highlightbackground="#38bdf8", bd=0)
-    brand.pack(fill="x", padx=26, pady=(18, 10))
-    tk.Label(brand, text="\"أبو نور\"", font=neon_small, bg=BG,
-             fg="#eaf9ff").pack(side="right", padx=10)
-    tk.Label(brand, text="وليد فتحي", font=neon_big, bg=BG,
-             fg="#ffffff").pack(side="right", padx=6)
-    tk.Label(brand, text="تصميم", font=neon_small, bg=BG,
-             fg="#bfe9ff").pack(side="right", padx=10)
+    brand.pack(padx=26, pady=(18, 10))
+    inner = tk.Frame(brand, bg=BG)
+    inner.pack(padx=18, pady=6)
+    tk.Label(inner, text="تصميم", font=neon_small, bg=BG,
+             fg="#bfe9ff").pack(side="left", padx=8)
+    tk.Label(inner, text="وليد فتحي", font=neon_big, bg=BG,
+             fg="#ffffff").pack(side="left", padx=6)
+    tk.Label(inner, text="\"أبو نور\"", font=neon_small, bg=BG,
+             fg="#eaf9ff").pack(side="left", padx=8)
 
     tk.Label(root, text="افتح اللينك ده من الفون (نفس الواي فاي، مفيش نت مطلوب)",
              font=mid, bg=BG, fg="#d4d4d8").pack(pady=(2, 6))
@@ -5144,17 +5146,19 @@ def run_window(app, pc):
         except Exception:
             pass
 
-    buttons = tk.Frame(root, bg="#0b0b0d")
-    buttons.pack(pady=16)
-    tk.Button(buttons, text="اسمع العنوان تاني  (F5)", font=mid, command=say_again,
-              bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
-              relief="flat", padx=18, pady=12).pack(side="right", padx=8)
-    tk.Button(buttons, text="انسخ اللينك", font=mid, command=copy_link,
-              bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
-              relief="flat", padx=18, pady=12).pack(side="right", padx=8)
-    tk.Button(buttons, text="تغيير الرقم", font=mid, command=change_pin,
-              bg="#1f1f27", fg="#f4f4f5", activebackground="#3b3b46",
-              relief="flat", padx=18, pady=12).pack(side="right", padx=8)
+    buttons = tk.Frame(root, bg=BG)
+    buttons.pack(pady=12)
+    def neon_btn(parent, text, cmd):
+        return tk.Button(parent, text=text, font=mid, command=cmd,
+                         bg="#0e2a44", fg="#eaf9ff",
+                         activebackground="#123a5e", activeforeground="#ffffff",
+                         relief="flat", padx=18, pady=10, bd=0,
+                         highlightthickness=1,
+                         highlightbackground="#38bdf8")
+
+    neon_btn(buttons, "تغيير الرقم", change_pin).pack(side="right", padx=8)
+    neon_btn(buttons, "انسخ اللينك", copy_link).pack(side="right", padx=8)
+    neon_btn(buttons, "اسمع العنوان تاني  (F5)", say_again).pack(side="right", padx=8)
 
     speech_btn = tk.Button(buttons, font=mid, bg="#1f1f27", fg="#f4f4f5",
                            activebackground="#3b3b46", relief="flat",
