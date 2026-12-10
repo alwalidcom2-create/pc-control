@@ -18,6 +18,7 @@
 
 import argparse
 import ctypes
+import difflib
 import json
 import os
 import random
@@ -2437,6 +2438,169 @@ def find_programs(name):
 SEARCH_VERBS = ("ابحث", "بحث", "دور", "دورلي", "لاقي", "search", "find")
 
 
+APP_BUILTINS = {
+    "whatsapp": ["whatsapp"],
+    "واتساب": ["whatsapp"], "واتس": ["whatsapp"], "الواتس": ["whatsapp"],
+    "telegram": ["telegram"], "تليجرام": ["telegram"], "تلجرام": ["telegram"],
+    "chrome": ["chrome"], "كروم": ["chrome"], "جوجل كروم": ["chrome"],
+    "edge": ["msedge"], "ايدج": ["msedge"],
+    "firefox": ["firefox"], "فايرفوكس": ["firefox"],
+    "calc": ["calc"], "الحاسبه": ["calc"], "حاسبه": ["calc"],
+    "notepad": ["notepad"], "المفكره": ["notepad"], "مفكره": ["notepad"],
+    "mspaint": ["mspaint"], "الرسام": ["mspaint"], "رسام": ["mspaint"],
+    "settings": ["ms-settings:"], "الاعدادات": ["ms-settings:"],
+    "اعدادات": ["ms-settings:"],
+    "explorer": ["explorer"], "الاكسبلورر": ["explorer"],
+    "اكسبلورر": ["explorer"], "مستكشف الملفات": ["explorer"],
+    "youtube": ["https://www.youtube.com"], "يوتيوب": ["https://www.youtube.com"],
+    "الفيوتيوب": ["https://www.youtube.com"],
+    "vlc": ["vlc"], "في ال سي": ["vlc"],
+    "word": ["winword"], "وورد": ["winword"], "الوورد": ["winword"],
+    "excel": ["excel"], "اكسل": ["excel"], "الاكسل": ["excel"],
+    "cmd": ["cmd"], "الطرفيه": ["cmd"],
+    "camera": ["microsoft.windows.camera:"], "الكاميرا": ["microsoft.windows.camera:"],
+    "store": ["ms-windows-store:"], "المتجر": ["ms-windows-store:"],
+}
+
+_APP_INDEX = {"at": 0.0, "items": []}
+
+
+def _start_menu_dirs():
+    dirs = []
+    for env in ("ProgramData", "APPDATA"):
+        base = os.environ.get(env)
+        if base:
+            dirs.append(os.path.join(base, "Microsoft", "Windows", "Start Menu", "Programs"))
+    return [d for d in dirs if os.path.isdir(d)]
+
+
+def _registry_app_paths():
+    out = []
+    if not IS_WIN:
+        return out
+    try:
+        import winreg
+    except Exception:
+        return out
+    keys = [
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"),
+    ]
+    for root, path in keys:
+        try:
+            with winreg.OpenKey(root, path) as k:
+                i = 0
+                while True:
+                    try:
+                        name = winreg.EnumKey(k, i)
+                    except OSError:
+                        break
+                    i += 1
+                    try:
+                        with winreg.OpenKey(k, name) as sk:
+                            val = winreg.QueryValue(sk, None)
+                    except OSError:
+                        continue
+                    if val:
+                        out.append((os.path.splitext(name)[0], val))
+        except OSError:
+            continue
+    return out
+
+
+def _program_files_exes():
+    out = []
+    bases = []
+    for env in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"):
+        b = os.environ.get(env)
+        if not b:
+            continue
+        bases.append(os.path.join(b, "Programs") if env == "LOCALAPPDATA" else b)
+    for base in bases:
+        if not os.path.isdir(base):
+            continue
+        try:
+            top = os.listdir(base)
+        except OSError:
+            continue
+        for name in top:
+            full = os.path.join(base, name)
+            if not os.path.isdir(full):
+                continue
+            exe = os.path.join(full, name + ".exe")
+            if os.path.isfile(exe):
+                out.append((name, exe))
+            for sub in ("bin", "app"):
+                exe2 = os.path.join(full, sub, name + ".exe")
+                if os.path.isfile(exe2):
+                    out.append((name, exe2))
+    return out
+
+
+def app_index():
+    if _APP_INDEX["items"] and (time.time() - _APP_INDEX["at"]) < 300:
+        return _APP_INDEX["items"]
+    items = []
+    seen = set()
+
+    def add(name, target):
+        key = (ar_norm(name), str(target).lower())
+        if key in seen or not name:
+            return
+        seen.add(key)
+        items.append((ar_norm(name), str(target)))
+
+    for d in _start_menu_dirs():
+        for dirpath, _dn, files in os.walk(d):
+            for f in files:
+                if f.lower().endswith(".lnk"):
+                    add(os.path.splitext(f)[0], os.path.join(dirpath, f))
+    for name, target in _registry_app_paths():
+        add(name, target)
+    for name, target in _program_files_exes():
+        add(name, target)
+    _APP_INDEX["items"] = items
+    _APP_INDEX["at"] = time.time()
+    return items
+
+
+def find_apps(name, cap=8):
+    t = ar_norm(name)
+    if not t:
+        return []
+    out = []
+
+    def push(target):
+        if target and target not in out:
+            out.append(target)
+
+    bare = _strip_al(t)
+    built = []
+    for key, targets in APP_BUILTINS.items():
+        if t == key or bare == key or t.startswith(key) or key.startswith(bare):
+            for tg in targets:
+                if tg not in built:
+                    built.append(tg)
+    if built:
+        return built[:cap]
+    exact, starts, contains, fuzzy = [], [], [], []
+    for nm, target in app_index():
+        if nm == t:
+            exact.append(target)
+        elif nm.startswith(t):
+            starts.append(target)
+        elif t in nm:
+            contains.append(target)
+        elif difflib.SequenceMatcher(None, t, nm).ratio() >= 0.8:
+            fuzzy.append(target)
+    for bucket in (exact, starts, contains, fuzzy):
+        for target in bucket:
+            push(target)
+            if len(out) >= cap:
+                return out
+    return out
+
+
 def _drive_from(words):
     for i, x in enumerate(words):
         if x in DRIVE_WORDS or _strip_al(x) in DRIVE_WORDS:
@@ -2747,6 +2911,35 @@ def parse_command(text):
     return {"kind": "none", "heard": raw}
 
 
+def _open_app(pc, name, heard, label):
+    alias = PROGRAM_ALIASES.get(ar_norm(name))
+    if alias:
+        pc.open(alias)
+        return {"ok": True, "heard": heard, "label": "بفتح " + name, "say": "بيفتح"}
+    hits = find_apps(name)
+    if not hits:
+        try:
+            pc.open(name)
+            return {"ok": True, "heard": heard, "label": label, "say": "بيفتح"}
+        except ActionError:
+            raise ActionError("مش لاقي برنامج اسمه %s على الكمبيوتر" % name)
+    if len(hits) == 1:
+        _CHOICES["list"] = []
+        pc.open(hits[0])
+        shown = os.path.splitext(os.path.basename(str(hits[0]).replace("\\", "/")))[0]
+        return {"ok": True, "heard": heard, "label": "بفتح " + (shown or name),
+                "say": "بيفتح"}
+    _CHOICES["list"] = list(hits)
+    _CHOICES["at"] = time.time()
+    choices = []
+    for i, h in enumerate(hits):
+        shown = os.path.splitext(os.path.basename(str(h).replace("\\", "/")))[0] or h
+        choices.append({"label": "%d) %s\n%s" % (i + 1, shown, h), "path": h})
+    return {"ok": True, "heard": heard,
+            "label": "لقيت %d برامج - قول رقم أو دوس عليه" % len(hits),
+            "choices": choices}
+
+
 TYPE_RE = re.compile(r"(?:^|\s)(?:و\s?)?(?:اكتب|اكتبي|type|write)\s+(.+)$",
                       re.IGNORECASE | re.DOTALL)
 SEND_RE = re.compile(r"\s*(?:و\s?)?(?:وابعت|وابعتها|وابعته|وابعتلي|and send|send it)\s*$",
@@ -2862,25 +3055,9 @@ def run_say(pc, text):
                 "label": "لقيت %d - قول رقم أو دوس عليه" % len(hits),
                 "choices": choices}
     if kind == "app":
-        hits = find_programs(p["app"])
-        if not hits:
-            raise ActionError("مش لاقي واتساب على الكمبيوتر. لو مش منزل واتساب ديسكتوب نزله الأول.")
-        pc.open(hits[0])
-        return {"ok": True, "heard": heard, "label": p["label"], "say": "بيفتح"}
+        return _open_app(pc, p["app"], heard, p["label"])
     if kind == "program":
-        name = p["name"]
-        alias = PROGRAM_ALIASES.get(ar_norm(name))
-        if alias:
-            pc.open(alias)
-            return {"ok": True, "heard": heard, "label": "بفتح " + name, "say": "بيفتح"}
-        hits = find_programs(name)
-        if hits:
-            pc.open(hits[0])
-            return {"ok": True, "heard": heard,
-                    "label": "بفتح " + os.path.splitext(os.path.basename(hits[0]))[0],
-                    "say": "بيفتح"}
-        pc.open(name)
-        return {"ok": True, "heard": heard, "label": p["label"], "say": "بيفتح"}
+        return _open_app(pc, p["name"], heard, p["label"])
     return {"ok": False, "heard": heard, "error": "مش فاهم الطلب"}
 
 
