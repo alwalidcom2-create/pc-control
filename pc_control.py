@@ -1748,8 +1748,13 @@ PHONE_UI = """<!DOCTYPE html>
     var sc2 = availH / LOGW;
     if(sc2 < sc){ sc = sc2; }
     if(sc > 1.6){ sc = 1.6; }
+    updateRot();
+    fitKeys();
     var app = document.getElementById("app");
-    if(app){
+    var rotated = document.body.className.indexOf("rot") >= 0;
+    if(app && !rotated){
+      app.style.transform = "";
+    } else if(app){
       var boxW = LOGH * sc, boxH = LOGW * sc;
       var px, py;
       if(flipped){
@@ -1764,8 +1769,6 @@ PHONE_UI = """<!DOCTYPE html>
           py.toFixed(2) + "px) rotate(90deg) scale(" + sc.toFixed(4) + ")";
       }
     }
-    updateRot();
-    fitKeys();
   }
 
   function fitKeys(){
