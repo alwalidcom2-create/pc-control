@@ -18,11 +18,13 @@
 
 import argparse
 import base64
+import collections
 import ctypes
 import hashlib
 import difflib
 import json
 import os
+import queue
 import random
 import re
 import socket
@@ -97,10 +99,10 @@ PHONE_UI = """<!DOCTYPE html>
   .danger{background:#7f1d1d;border-color:#991b1b}
   .on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
 
-  .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;
+  .tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;
     background:var(--card);border:1px solid var(--line);border-radius:13px;
     padding:4px;flex:0 0 auto;height:40px}
-  .tab{min-height:0;height:100%;font-size:13px;font-weight:700;
+  .tab{min-height:0;height:100%;font-size:11px;font-weight:700;padding:0 1px;
     background:transparent;border-color:transparent;color:var(--muted);
     border-radius:9px}
   .tab.on{background:var(--accent);border-color:var(--accent2);color:#fff;
@@ -110,6 +112,18 @@ PHONE_UI = """<!DOCTYPE html>
   .stage{flex:1;min-height:0;position:relative}
   .page{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;
     flex-direction:column;gap:6px;min-height:0}
+
+  .logview{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;
+    margin:0;padding:6px;background:#05080d;border:1px solid #1e3a5f;
+    border-radius:10px;color:#a5f3fc;font-family:Consolas,monospace;
+    font-size:10px;line-height:1.45;text-align:left;direction:ltr;
+    white-space:pre-wrap;word-break:break-word;touch-action:pan-y}
+  .loginfo{font-family:Consolas,monospace;font-size:10px;color:#7dd3fc;
+    direction:ltr;text-align:left;padding:0 2px}
+  .logbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:0 0 auto}
+  .logbtns button{width:100%;min-width:0;height:38px;flex:none;font-size:13px;
+    padding:0 2px}
+  .page[data-panel="log"]{gap:5px}
 
   /* ---------- mouse page ---------- */
   .mainrow{flex:1;min-height:0;display:flex;gap:6px;direction:ltr}
@@ -432,6 +446,7 @@ PHONE_UI = """<!DOCTYPE html>
     <button type="button" class="tab" data-tab="keys" role="tab" aria-selected="false">الكيبورد</button>
     <button type="button" class="tab" data-tab="screen" role="tab" aria-selected="false">الشاشة</button>
     <button type="button" class="tab" data-tab="voice" role="tab" aria-selected="false">الصوت</button>
+    <button type="button" class="tab" data-tab="log" role="tab" aria-selected="false">السجل</button>
     <button type="button" class="tab" data-tab="more" role="tab" aria-selected="false">المزيد</button>
   </nav>
 
@@ -572,6 +587,16 @@ PHONE_UI = """<!DOCTYPE html>
       </div>
     </section>
 
+    <section class="page" data-panel="log" hidden>
+      <div class="logbtns">
+        <button type="button" id="logReload">تحديث</button>
+        <button type="button" id="logCopy">نسخ</button>
+        <button type="button" id="logShare">مشاركة</button>
+      </div>
+      <div class="loginfo" id="logInfo">--</div>
+      <pre class="logview" id="logView">بستنى السجل...</pre>
+    </section>
+
     <section class="page" data-panel="more" hidden>
       <div class="pwrap">
         <div class="prow">
@@ -606,7 +631,7 @@ PHONE_UI = """<!DOCTYPE html>
   var ballEl = document.getElementById("ball");
   var tabBtns = document.querySelectorAll("[data-tab]");
   var panels = document.querySelectorAll("[data-panel]");
-  var TABS = ["mouse", "keys", "screen", "voice", "more"];
+  var TABS = ["mouse", "keys", "screen", "voice", "log", "more"];
   var current = "mouse";
 
   function say(msg){
@@ -664,6 +689,78 @@ PHONE_UI = """<!DOCTYPE html>
     if(current === "mouse"){ startVolPoll(); }
   }
 
+
+  var logTick = 0, logText = "";
+  function logPaint(j){
+    var v = document.getElementById("logView");
+    var i = document.getElementById("logInfo");
+    if(!v){ return; }
+    if(!j || !j.ok){
+      v.textContent = "مش قادر أقرا السجل. اتأكد إن الرقم صح والاتصال شغال.";
+      return;
+    }
+    logText = (j.lines || []).join(String.fromCharCode(10));
+    v.textContent = logText || "(السجل فاضي)";
+    if(i){
+      i.textContent = "lines " + j.lines.length + "  buf " + j.buffered +
+        "  dropped " + j.dropped + "  file " + Math.round((j.size || 0) / 1024) +
+        "KB  up " + Math.round((j.uptime || 0) / 60) + "m";
+    }
+    v.scrollTop = v.scrollHeight;
+  }
+  function logFetch(){
+    if(!PIN){ return; }
+    fetch("/api/log?n=300&pin=" + encodeURIComponent(PIN), {cache: "no-store"})
+      .then(function(r){ return r.json(); })
+      .then(logPaint)
+      .catch(function(){
+        var v = document.getElementById("logView");
+        if(v){ v.textContent = "الاتصال اتقطع. بجرب تاني..."; }
+      });
+  }
+  function logPollStart(){
+    logFetch();
+    if(!logTick){ logTick = window.setInterval(logFetch, 2500); }
+  }
+  function logPollStop(){
+    if(logTick){ window.clearInterval(logTick); logTick = 0; }
+  }
+  function logCopy(){
+    var txt = logText || "";
+    if(!txt){ say("السجل فاضي"); return; }
+    function done(){ say("اتنسخ"); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(done, function(){ logShare(); });
+      return;
+    }
+    logShare();
+  }
+  function logShare(){
+    var txt = logText || "";
+    if(!txt){ say("السجل فاضي"); return; }
+    if(navigator.share){
+      navigator.share({title: "سجل التحكم", text: txt}).catch(function(){});
+      return;
+    }
+    var v = document.getElementById("logView");
+    if(v && window.getSelection){
+      var r = document.createRange();
+      r.selectNodeContents(v);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      say("السجل متحدد. اضغط مطولة واختار نسخ");
+    }
+  }
+  (function(){
+    var a = document.getElementById("logReload");
+    var b = document.getElementById("logCopy");
+    var c = document.getElementById("logShare");
+    if(a){ a.addEventListener("click", function(){ logFetch(); say("بيحدث"); }); }
+    if(b){ b.addEventListener("click", logCopy); }
+    if(c){ c.addEventListener("click", logShare); }
+  })();
+
   function showTab(name){
     if(TABS.indexOf(name) < 0){ name = "mouse"; }
     current = name;
@@ -680,6 +777,7 @@ PHONE_UI = """<!DOCTYPE html>
     if(name === "mouse"){ startVolPoll(); } else { stopVolPoll(); }
     updateRot();
     if(name === "screen"){ screenStart(); } else { screenStop(); }
+    if(name === "log"){ logPollStart(); } else { logPollStop(); }
     if(name !== "mouse"){ airStop(); }
     if(name === "keys"){
       var seen = null;
@@ -1204,6 +1302,12 @@ PHONE_UI = """<!DOCTYPE html>
       airStat.b = (ev.beta === null || ev.beta === undefined) ? 0 : ev.beta;
       airStat.g = (ev.gamma === null || ev.gamma === undefined) ? 0 : ev.gamma;
       airStat.last = Date.now();
+      var now2 = Date.now();
+      if(current === "mouse" && PIN && (now2 - (airStat.sent || 0)) > 250){
+        airStat.sent = now2;
+        post({cmd: "sensor", b: Math.round(airStat.b * 10) / 10,
+              g: Math.round(airStat.g * 10) / 10}, "", true);
+      }
     }, true);
   } catch(e){
     airStat.err = "no deviceorientation support";
@@ -2778,6 +2882,132 @@ def remember_pin(pin):
 
 def app_dir():
     return os.path.dirname(os.path.abspath(__file__))
+
+class Diag(object):
+    """سجل تشخيص: آخر السطور في الذاكرة + ملف بيتكتب في الخلفية.
+
+    مسار الأوامر بيحط سطر في طابور وبس. مفيش كتابة ملف ولا قفل طويل،
+    عشان السجل ما يبطّأش الضغط ولا حركة الماوس.
+    """
+
+    MAX_LINES = 800
+    FILE_MAX = 512 * 1024
+    FILE_KEEP = 1500
+
+    def __init__(self, path=None):
+        self.path = path or os.path.join(app_dir(), "pc_control.log")
+        self.lines = collections.deque(maxlen=self.MAX_LINES)
+        self.lock = threading.Lock()
+        self.queue = queue.Queue(maxsize=4000)
+        self.dropped = 0
+        self.started = time.time()
+        try:
+            threading.Thread(target=self._writer, daemon=True).start()
+        except Exception:
+            pass
+
+    def add(self, tag, text):
+        try:
+            line = "%s %-3s %s" % (time.strftime("%H:%M:%S"), tag, text)
+            with self.lock:
+                self.lines.append(line)
+            try:
+                self.queue.put_nowait(line)
+            except queue.Full:
+                self.dropped += 1
+        except Exception:
+            pass
+
+    def tail(self, n=200):
+        try:
+            n = int(n)
+        except (TypeError, ValueError):
+            n = 200
+        if n < 1:
+            n = 1
+        if n > self.MAX_LINES:
+            n = self.MAX_LINES
+        with self.lock:
+            return list(self.lines)[-n:]
+
+    def info(self):
+        try:
+            size = os.path.getsize(self.path)
+        except OSError:
+            size = 0
+        return {"path": self.path, "size": size,
+                "buffered": len(self.lines), "dropped": self.dropped,
+                "uptime": int(time.time() - self.started)}
+
+    def _writer(self):
+        pending = []
+        while True:
+            try:
+                pending.append(self.queue.get(timeout=1.0))
+                while len(pending) < 300:
+                    try:
+                        pending.append(self.queue.get_nowait())
+                    except queue.Empty:
+                        break
+            except queue.Empty:
+                pass
+            except Exception:
+                pending = []
+                continue
+            if pending:
+                self._flush(pending)
+                pending = []
+
+    def _flush(self, lines):
+        try:
+            if (os.path.exists(self.path)
+                    and os.path.getsize(self.path) > self.FILE_MAX):
+                keep = []
+                with open(self.path, "r", encoding="utf-8",
+                          errors="replace") as fh:
+                    for line in fh:
+                        keep.append(line)
+                        if len(keep) > self.FILE_KEEP:
+                            del keep[0]
+                with open(self.path, "w", encoding="utf-8",
+                          errors="replace") as fh:
+                    fh.writelines(keep)
+            with open(self.path, "a", encoding="utf-8",
+                      errors="replace") as fh:
+                fh.write("\n".join(lines) + "\n")
+        except Exception:
+            pass
+
+
+DIAG = Diag()
+
+
+def _brief(data):
+    """ملخص قصير للأمر عشان سطر السجل ما يطولش."""
+    cmd = str(data.get("cmd") or "").strip().lower()
+    try:
+        if cmd == "move":
+            if data.get("ax") is not None and data.get("ay") is not None:
+                return "move abs %.3f,%.3f" % (float(data["ax"]), float(data["ay"]))
+            return "move rel %s,%s" % (data.get("dx"), data.get("dy"))
+        if cmd == "sensor":
+            return "sensor b=%s g=%s" % (data.get("b"), data.get("g"))
+        keys = {"click": ("button", "count"), "combo": ("combo", "repeat"),
+                "key": ("key",), "scroll": ("amount", "horizontal"),
+                "type": ("text",), "open": ("target",), "media_toggle": (),
+                "volume": ("level", "delta", "mute")}.get(cmd)
+        if keys is None:
+            return cmd or "?"
+        bits = []
+        for k in keys:
+            v = data.get(k)
+            if k == "text" and isinstance(v, str):
+                v = "len=%d" % len(v)
+            bits.append("%s=%s" % (k, v))
+        return ("%s %s" % (cmd, " ".join(bits))).strip()
+    except Exception:
+        return cmd or "?"
+
 
 
 def startup_dir():
@@ -4713,12 +4943,25 @@ _INPUT_LOCK = threading.Lock()
 
 
 def run_action(pc, data):
+    t0 = time.time()
     with _INPUT_LOCK:
-        return _run_action(pc, data)
+        try:
+            out = _run_action(pc, data)
+        except ActionError as exc:
+            DIAG.add("ERR", "%s -> %s" % (_brief(data), exc))
+            raise
+        except Exception as exc:
+            DIAG.add("ERR", "%s -> %r" % (_brief(data), exc))
+            raise
+        DIAG.add("IN", "%s ok %dms"
+                 % (_brief(data), int((time.time() - t0) * 1000)))
+        return out
 
 
 def _run_action(pc, data):
     cmd = str(data.get("cmd") or "").strip().lower()
+    if cmd == "sensor":
+        return {"ok": True}
     if cmd != "screen":
         try:
             if SCREEN_OFF[0]:
@@ -4989,10 +5232,12 @@ class WSServer(threading.Thread):
             conn.sendall(("HTTP/1.1 101 Switching Protocols\r\n"
                           "Upgrade: websocket\r\nConnection: Upgrade\r\n"
                           "Sec-WebSocket-Accept: %s\r\n\r\n" % accept).encode())
+            DIAG.add("WS", "open %s" % path)
             self.loop(ws)
-        except Exception:
-            pass
+        except Exception as exc:
+            DIAG.add("ERR", "ws %r" % (exc,))
         finally:
+            DIAG.add("WS", "closed")
             if ws is not None:
                 ws.close()
             else:
@@ -5053,11 +5298,18 @@ class WSServer(threading.Thread):
     def stream(self, ws, width, fps, stop):
         gap = 1.0 / fps
         qual = 52 if int(width) >= 1080 else 55
+        n = 0
+        tot = 0.0
+        said_fallback = False
+        DIAG.add("SCR", "start w=%d fps=%.0f q=%d" % (int(width), fps, qual))
         while not stop.is_set():
             t0 = time.time()
             try:
                 jpg = jpeg_frame(width, qual)
                 png = jpg if jpg else capture_png(width)
+                if not jpg and not said_fallback:
+                    said_fallback = True
+                    DIAG.add("SCR", "jpeg encoder failed -> png fallback")
             except ActionError as exc:
                 try:
                     ws.send(0x1, json.dumps({"t": "err", "say": str(exc)}).encode())
@@ -5071,9 +5323,16 @@ class WSServer(threading.Thread):
             except Exception:
                 return
             spent = time.time() - t0
+            n += 1
+            tot += spent
+            if n % 20 == 0:
+                DIAG.add("SCR", "frames=%d avg=%.0fms w=%d fps=%.0f"
+                         % (n, tot / n * 1000.0, int(width), fps))
             wait = gap - spent
             if wait > 0:
                 time.sleep(wait)
+        DIAG.add("SCR", "stop frames=%d avg=%.0fms"
+                 % (n, (tot / n * 1000.0) if n else 0.0))
 
 
 class App(object):
@@ -5084,6 +5343,8 @@ class App(object):
         self.ip = ip
         self.started = time.time()
         self.last = "لسه مفيش أوامر"
+        DIAG.add("APP", "start v%s port=%d ip=%s pid=%d"
+                 % (VERSION, self.port, self.ip, os.getpid()))
         self.hits = 0
         self.fails = 0
         self.lock_until = 0.0
@@ -5195,6 +5456,13 @@ class Handler(BaseHTTPRequestHandler):
             self.server.app.note_request()
         except Exception:
             pass
+        try:
+            self._get()
+        except Exception as exc:
+            DIAG.add("ERR", "GET %r -> %r" % (self.path, exc))
+            self._json(500, {"ok": False, "error": "خطأ داخلي"})
+
+    def _get(self):
         parts = urlsplit(self.path)
         path = parts.path
         app = self.server.app
@@ -5222,6 +5490,16 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "known": True,
                              "level": state["level"], "muted": state["muted"]})
+            return
+        if path == "/api/log":
+            qs = parse_qs(parts.query)
+            if app.check_pin(qs.get("pin", [None])[0]) != "ok":
+                self._json(403, {"ok": False, "auth": True,
+                                 "error": "الرقم غلط"})
+                return
+            out = {"ok": True, "lines": DIAG.tail(qs.get("n", ["200"])[0])}
+            out.update(DIAG.info())
+            self._json(200, out)
             return
         if path == "/manifest.json":
             man = {
@@ -5283,11 +5561,15 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(data, dict):
                 raise ValueError
-        except Exception:
+        except Exception as exc:
+            DIAG.add("ERR", "bad body from %s: %r"
+                     % (self.client_address[0], exc))
             self._json(400, {"ok": False, "error": "طلب مش مفهوم"})
             return
 
         cmd0 = str(data.get("cmd") or "").strip().lower()
+        if cmd0 != "sensor":
+            DIAG.add("REQ", "%s %s" % (self.client_address[0], _brief(data)))
         if cmd0 == "say":
             if app.check_pin(data.get("pin")) != "ok":
                 self._json(403, {"ok": False, "auth": True, "error": "الرقم غلط"})
