@@ -1184,6 +1184,14 @@ PHONE_UI = """<!DOCTYPE html>
     }
   }
 
+  function scRight(x, y){
+    if(!wsSendBin(3, x, y)){
+      post({cmd: "move", ax: x, ay: y}, "", true, function(){
+        post({cmd: "click", button: "right", count: 1}, "كليك يمين", true);
+      });
+    }
+  }
+
   function scMoveTo(x, y){
     if(sw > 0 && sh > 0){ vx = x * sw; vy = y * sh; }
     if(!wsSendBin(1, x, y)){ queueMove(); }
@@ -1226,8 +1234,15 @@ PHONE_UI = """<!DOCTYPE html>
   if(scImg){
     var wrap = scImg.parentNode;
 
+    var scTwo = null;
+
     function tStart(ev){
-      if(ev.touches && ev.touches.length >= 2){ scPinchStart(ev); }
+      if(ev.touches && ev.touches.length >= 2){
+        scTwo = {x1: ev.touches[0].clientX, y1: ev.touches[0].clientY,
+                 x2: ev.touches[1].clientX, y2: ev.touches[1].clientY,
+                 t: Date.now(), moved: false};
+        scPinchStart(ev);
+      }
       else if(ev.touches && ev.touches.length === 1){
         var t = ev.touches[0];
         scTap = {x: t.clientX, y: t.clientY, t: Date.now()};
@@ -1241,6 +1256,17 @@ PHONE_UI = """<!DOCTYPE html>
     function tMove(ev){
       if(ev.touches && ev.touches.length >= 2){
         if(ev.cancelable){ ev.preventDefault(); }
+        if(scTwo && !scTwo.moved){
+          var a2 = ev.touches[0], b2 = ev.touches[1];
+          if(Math.abs(a2.clientX - scTwo.x1) > 14 ||
+             Math.abs(a2.clientY - scTwo.y1) > 14 ||
+             Math.abs(b2.clientX - scTwo.x2) > 14 ||
+             Math.abs(b2.clientY - scTwo.y2) > 14){
+            scTwo.moved = true;
+          } else {
+            return;
+          }
+        }
         scPinchMove(ev);
         return;
       }
@@ -1276,7 +1302,14 @@ PHONE_UI = """<!DOCTYPE html>
       var left = ev.touches ? ev.touches.length : 0;
       if(left < 2){ scPinch = null; }
       if(left === 0){
-        if(scTap && !scMoved && Date.now() - scTap.t < 450){
+        if(scTwo){
+          var two = scTwo;
+          scTwo = null;
+          if(!two.moved && Date.now() - two.t < 450){
+            var mp = scPoint((two.x1 + two.x2) / 2, (two.y1 + two.y2) / 2);
+            if(mp){ scRight(mp.x, mp.y); }
+          }
+        } else if(scTap && !scMoved && Date.now() - scTap.t < 450){
           var pt = scPoint(scTap.x, scTap.y);
           if(pt){ scClick(pt.x, pt.y); }
         }
@@ -1604,11 +1637,61 @@ PHONE_UI = """<!DOCTYPE html>
     }
   }
 
+
+  /* إصبعين دوسة واحدة = كليك يمين. لو اتحركوا يبقى سحب عادي مش كليك. */
+  var padTwo = null;
+
+  function padTouchStart(ev){
+    if(ev.touches && ev.touches.length >= 2){
+      if(ev.cancelable){ ev.preventDefault(); }
+      padTwo = {x1: ev.touches[0].clientX, y1: ev.touches[0].clientY,
+                x2: ev.touches[1].clientX, y2: ev.touches[1].clientY,
+                t: Date.now(), moved: false};
+      padActive = false;
+      ballEl.className = "";
+      ballEl.style.transform = "";
+      return;
+    }
+    padStart(ev);
+  }
+
+  function padTouchMove(ev){
+    if(padTwo){
+      if(ev.cancelable){ ev.preventDefault(); }
+      if(ev.touches && ev.touches.length >= 2){
+        var a = ev.touches[0], b = ev.touches[1];
+        if(Math.abs(a.clientX - padTwo.x1) > 14 ||
+           Math.abs(a.clientY - padTwo.y1) > 14 ||
+           Math.abs(b.clientX - padTwo.x2) > 14 ||
+           Math.abs(b.clientY - padTwo.y2) > 14){
+          padTwo.moved = true;
+        }
+      }
+      return;
+    }
+    padMove(ev);
+  }
+
+  function padTouchEnd(ev){
+    var left = ev.touches ? ev.touches.length : 0;
+    if(padTwo){
+      if(left === 0){
+        var two = padTwo;
+        padTwo = null;
+        if(!two.moved && Date.now() - two.t < 450){
+          post({cmd: "click", button: "right", count: 1}, "كليك يمين");
+        }
+      }
+      return;
+    }
+    padEnd();
+  }
+
   if(TOUCH){
-    padEl.addEventListener("touchstart", padStart, {passive:false});
-    padEl.addEventListener("touchmove", padMove, {passive:false});
-    padEl.addEventListener("touchend", padEnd);
-    padEl.addEventListener("touchcancel", padEnd);
+    padEl.addEventListener("touchstart", padTouchStart, {passive:false});
+    padEl.addEventListener("touchmove", padTouchMove, {passive:false});
+    padEl.addEventListener("touchend", padTouchEnd);
+    padEl.addEventListener("touchcancel", padTouchEnd);
   } else {
     padEl.addEventListener("mousedown", padStart);
     window.addEventListener("mousemove", padMove);
