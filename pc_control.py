@@ -21,6 +21,7 @@ import ctypes
 import json
 import os
 import random
+import re
 import socket
 import subprocess
 import sys
@@ -249,8 +250,22 @@ PHONE_UI = """<!DOCTYPE html>
   .vlist{flex:1;min-height:0;width:100%;display:grid;
     grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:7px;
     font-size:16px;color:#cfe9ff;text-align:center}
-  .vlist span{display:flex;align-items:center;justify-content:center;
-    background:#101016;border:1px solid #1c1c26;border-radius:14px;padding:6px}
+  .vlist button{display:flex;align-items:center;justify-content:center;
+    background:#101016;border:1px solid #1c1c26;border-radius:14px;padding:6px;
+    color:#cfe9ff;font-size:15px;font-family:inherit;text-align:center}
+  .vlist button:active{background:#1b2b3a;border-color:var(--neon)}
+  .vchoices{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:5px;
+    max-height:30%;overflow:auto}
+  .vchoices button{width:100%;padding:9px 8px;border-radius:11px;font-size:13px;
+    background:#0f2233;border:1px solid #2b6f96;color:#dff3ff;
+    font-family:inherit;text-align:right;word-break:break-all;
+    white-space:pre-line;line-height:1.45}
+  .vhist{flex:0 0 auto;width:100%;display:flex;flex-wrap:wrap;gap:5px;
+    justify-content:center;min-height:0}
+  .vhist button{padding:5px 10px;border-radius:9px;font-size:12px;
+    background:#141420;border:1px solid #26263a;color:#a9bccd;
+    font-family:inherit;max-width:46%;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
 
   /* ---------- more page ---------- */
   .pwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
@@ -401,14 +416,16 @@ PHONE_UI = """<!DOCTYPE html>
         <div class="vheard" id="vheard">دوس على الزرار واتكلم</div>
         <input id="voiceIn" class="vinput" placeholder="أو اكتب الأمر هنا" autocomplete="off" enterkeyhint="go">
         <div class="vact" id="vact"></div>
-        <div class="vlist">
-          <span>علي الصوت</span>
-          <span>وطي الصوت</span>
-          <span>افتح ماي كمبيوتر</span>
-          <span>افتح المتصفح</span>
-          <span>افتح جوجل</span>
-          <span>كتم / شغل الصوت</span>
+        <div class="vchoices" id="vchoices"></div>
+        <div class="vlist" id="vlist">
+          <button type="button" data-say="افتح ماي كمبيوتر">افتح ماي كمبيوتر</button>
+          <button type="button" data-say="افتح فولدر أفلام">افتح فولدر أفلام</button>
+          <button type="button" data-say="افتح المتصفح">افتح المتصفح</button>
+          <button type="button" data-say="افتح جوجل">افتح جوجل</button>
+          <button type="button" data-say="علي الصوت">علي الصوت</button>
+          <button type="button" data-say="وطي الصوت">وطي الصوت</button>
         </div>
+        <div class="vhist" id="vhist"></div>
       </div>
     </section>
 
@@ -1360,69 +1377,119 @@ PHONE_UI = """<!DOCTYPE html>
     return keep.join(" ");
   }
 
-  var VCMDS = [
-    {label: "فتح الملفات",
-     keys: ["ماي كمبيوتر", "ماي كومبيوتر", "my computer", "جهاز الكمبيوتر",
-            "افتح الملفات", "الملفات", "الكمبيوتر بتاعي", "الكمبيوتر"],
-     run: function(){ post({cmd: "open", target: "shell:MyComputerFolder"}, "بيفتح الملفات"); }},
-    {label: "فتح المتصفح",
-     keys: ["افتح المتصفح", "المتصفح", "البراوزر", "براوزر", "افتح الانترنت", "الانترنت"],
-     run: function(){ post({cmd: "open", target: "https://www.google.com"}, "بيفتح المتصفح"); }},
-    {label: "فتح جوجل",
-     keys: ["افتح جوجل", "جوجل", "قوقل", "google", "افتح قوقل"],
-     run: function(){ post({cmd: "open", target: "https://www.google.com"}, "بيفتح جوجل"); }},
-    {label: "كتم الصوت",
-     keys: ["كتم الصوت", "اقفل الصوت", "اسكت الصوت", "من غير صوت", "كتم"],
-     run: function(){ post({cmd: "mute_set", muted: true}, "الصوت اتكتم"); }},
-    {label: "تشغيل الصوت",
-     keys: ["شغل الصوت", "فك الكتم", "رجع الصوت", "فتح الصوت"],
-     run: function(){ post({cmd: "mute_set", muted: false}, "الصوت رجع"); }},
-    {label: "الصوت أعلى",
-     keys: ["علي الصوت", "على الصوت", "ارفع الصوت", "زود الصوت", "الصوت اعلي",
-            "الصوت علي", "زود صوت", "اعلي الصوت"],
-     run: function(){ post({cmd: "volume_step", delta: 5}, "الصوت أعلى"); }},
-    {label: "الصوت أوطى",
-     keys: ["وطي الصوت", "نزل الصوت", "قلل الصوت", "اخفض الصوت", "الصوت وطي",
-            "وطي صوت", "اوطي الصوت"],
-     run: function(){ post({cmd: "volume_step", delta: -5}, "الصوت أوطى"); }}
-  ];
+  var vchoicesEl = document.getElementById("vchoices");
+  var vhistEl = document.getElementById("vhist");
+  var HIST = [];
+  try { HIST = JSON.parse(localStorage.getItem("pcctl_hist") || "[]") || []; }
+  catch(e){ HIST = []; }
 
-  function vmatch(text){
-    var t = vclean(text);
-    if(!t){ return null; }
-    var i, j, c;
-    for(i = 0; i < VCMDS.length; i++){
-      c = VCMDS[i];
-      for(j = 0; j < c.keys.length; j++){
-        if(t.indexOf(vclean(c.keys[j])) >= 0){ return c; }
-      }
-    }
-    return null;
+  function histSave(){
+    try { localStorage.setItem("pcctl_hist", JSON.stringify(HIST.slice(0, 6))); }
+    catch(e){}
   }
 
-  function vrun(text){
+  function histPaint(){
+    if(!vhistEl){ return; }
+    vhistEl.innerHTML = "";
+    for(var i = 0; i < HIST.length; i++){
+      (function(txt){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = txt;
+        b.addEventListener("click", function(){ voiceIn.value = txt; vsay(txt); });
+        vhistEl.appendChild(b);
+      })(HIST[i]);
+    }
+  }
+
+  function pushHist(txt){
+    for(var i = HIST.length - 1; i >= 0; i--){
+      if(HIST[i] === txt){ HIST.splice(i, 1); }
+    }
+    HIST.unshift(txt);
+    if(HIST.length > 6){ HIST = HIST.slice(0, 6); }
+    histSave();
+    histPaint();
+  }
+
+  function openPath(path){
+    fetch("/api/do", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({cmd: "open_path", path: path, pin: PIN}),
+      cache: "no-store"
+    }).then(function(r){ return r.json(); }).then(function(j){
+      vchoicesEl.innerHTML = "";
+      vact.textContent = (j && j.ok) ? ("بفتح: " + path)
+                                     : ((j && j.error) || "مش قادر أفتحه");
+    }).catch(function(){
+      setOnline(false);
+      vact.textContent = "مش قادر اوصل للكمبيوتر";
+    });
+  }
+
+  function vsay(text){
     if(vTimer){ window.clearTimeout(vTimer); vTimer = null; }
     var raw = String(text || "").trim();
     if(!raw){ return; }
     vheard.textContent = raw;
-    var c = vmatch(raw);
-    if(!c){
-      vact.textContent = "مش فاهم. جرب: علي الصوت، وطي الصوت، افتح جوجل";
-      return;
-    }
-    vact.textContent = "بنفذ: " + c.label;
-    c.run();
-    voiceIn.value = "";
+    vact.textContent = "بفهم الطلب...";
+    vchoicesEl.innerHTML = "";
+    fetch("/api/do", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({cmd: "say", text: raw, pin: PIN}),
+      cache: "no-store"
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if(!j){
+        vact.textContent = "مش قادر اوصل للكمبيوتر";
+        return;
+      }
+      if(j.auth){ showGate("الرقم مش مظبوط. اكتب الرقم اللي بيقوله الكمبيوتر."); return; }
+      setOnline(true);
+      if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(e){} }
+      if(!j.ok){
+        vact.textContent = (j.label ? j.label + " - " : "") + (j.error || "مش فاهم");
+        return;
+      }
+      vact.textContent = (j.label || "تم") + (j.say ? "  ·  " + j.say : "");
+      if(j.choices && j.choices.length){
+        for(var i = 0; i < j.choices.length; i++){
+          (function(c){
+            var b = document.createElement("button");
+            b.type = "button";
+            b.textContent = c.label;
+            b.addEventListener("click", function(){ openPath(c.path); });
+            vchoicesEl.appendChild(b);
+          })(j.choices[i]);
+        }
+      }
+      pushHist(raw);
+      voiceIn.value = "";
+    }).catch(function(){
+      setOnline(false);
+      vact.textContent = "مش قادر اوصل للكمبيوتر. اتأكد إن البرنامج شغال والفون على نفس الواي فاي.";
+    });
   }
+
+  var vlistEl = document.getElementById("vlist");
+  if(vlistEl){
+    vlistEl.addEventListener("click", function(ev){
+      var b = ev.target.closest ? ev.target.closest("[data-say]") : null;
+      if(!b){ return; }
+      vsay(b.getAttribute("data-say"));
+    });
+  }
+  histPaint();
 
   voiceIn.addEventListener("input", function(){
     vheard.textContent = voiceIn.value;
     if(vTimer){ window.clearTimeout(vTimer); }
-    vTimer = window.setTimeout(function(){ vrun(voiceIn.value); }, 800);
+    vTimer = window.setTimeout(function(){ vsay(voiceIn.value); }, 1000);
   });
 
   voiceIn.addEventListener("keydown", function(ev){
-    if(ev.key === "Enter"){ ev.preventDefault(); vrun(voiceIn.value); }
+    if(ev.key === "Enter"){ ev.preventDefault(); vsay(voiceIn.value); }
   });
 
   function startRec(){
@@ -1445,7 +1512,7 @@ PHONE_UI = """<!DOCTYPE html>
             txt += ev.results[i][0].transcript;
           }
           vheard.textContent = txt;
-          if(ev.results[ev.results.length - 1].isFinal){ vrun(txt); }
+          if(ev.results[ev.results.length - 1].isFinal){ vsay(txt); }
         };
         rec.onerror = function(ev){
           vact.textContent = "الميك مش شغال (" + ev.error + "). دوس على الخانة واستخدم ميك الكيبورد.";
@@ -2170,6 +2237,502 @@ def _int(value, default=0, lo=-1000, hi=1000):
     return max(lo, min(hi, n))
 
 
+
+# ---------------------------------------------------------------------------
+# محرك الأوامر بالكلام: يفهم العربي وينفذ على الكمبيوتر
+# ---------------------------------------------------------------------------
+
+_AR_DIAC = dict.fromkeys(list(range(0x064B, 0x0653)) + [0x0670])
+_AR_FOLD = {0x0623: 0x0627, 0x0625: 0x0627, 0x0622: 0x0627, 0x0649: 0x064A,
+            0x0626: 0x064A, 0x0629: 0x0647, 0x0624: 0x0648}
+
+
+def ar_norm(text):
+    s = str(text or "").translate(_AR_DIAC)
+    out = []
+    for ch in s:
+        o = ord(ch)
+        if o in _AR_FOLD:
+            ch = chr(_AR_FOLD[o])
+        if ch.isalnum():
+            out.append(ch.lower())
+        else:
+            out.append(" ")
+    return " ".join("".join(out).split())
+
+
+def _strip_al(x):
+    if x.startswith("\u0627\u0644") and len(x) > 4:
+        return x[2:]
+    return x
+
+
+VERB_OPEN = ("افتح", "افتحي", "شغل", "شغلي", "اعرض", "روح", "خدني",
+             "open", "show", "run", "launch")
+DRIVE_WORDS = ("بارتيشن", "برتيشن", "درايف", "قرص", "سواق", "partition",
+               "drive", "disk", "هارد")
+LETTERS = {"سي": "c", "دي": "d", "دال": "d", "اي": "e", "اف": "f",
+           "جي": "g", "جيم": "g", "اتش": "h", "ايتش": "h", "بي": "b",
+           "زد": "z", "واي": "y", "اكس": "x", "كيو": "q", "دبليو": "w",
+           "في": "v", "تي": "t", "ار": "r", "ام": "m", "ان": "n",
+           "او": "o", "كاف": "k", "لام": "l"}
+
+PROGRAM_ALIASES = {
+    "الحاسبه": "calc", "حاسبه": "calc", "calculator": "calc",
+    "المفكره": "notepad", "مفكره": "notepad", "notepad": "notepad",
+    "الرسام": "mspaint", "رسام": "mspaint", "paint": "mspaint",
+    "الوورد": "winword", "وورد": "winword", "word": "winword",
+    "الاكسل": "excel", "اكسل": "excel", "excel": "excel",
+    "الطرفيه": "cmd", "الاوامر": "cmd", "cmd": "cmd",
+    "الاعدادات": "ms-settings:", "اعدادات": "ms-settings:", "settings": "ms-settings:",
+    "الكاميرا": "microsoft.windows.camera:", "كاميرا": "microsoft.windows.camera:",
+    "الاله الحاسبه": "calc", "حاسبه اله": "calc",
+}
+
+SYSTEM_DIRS = {"windows", "program files", "program files (x86)", "programdata",
+               "$recycle.bin", "system volume information", "recovery",
+               "perflogs", "appdata", "node_modules", ".git", "windows.old",
+               "msocache", "boot", "config.msi", "intel", "drivers",
+               "system32", "syswow64", "winsxs", "assembly", "installer"}
+PREFERRED = {"desktop", "documents", "downloads", "pictures", "videos", "music",
+             "سطح المكتب", "المستندات", "التنزيلات", "الصور", "الفيديو", "الموسيقي"}
+
+_FOLDER_CACHE = {}
+
+
+def fixed_roots():
+    if not IS_WIN:
+        return ["/"]
+    roots = []
+    try:
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+        for i in range(26):
+            if mask & (1 << i):
+                root = chr(65 + i) + ":\\"
+                if ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(root)) == 3:
+                    roots.append(root)
+    except Exception:
+        roots = []
+    return roots or ["C:\\"]
+
+
+def find_folders(name, budget=4.0, max_depth=4, cap=8):
+    target = ar_norm(name)
+    roots = fixed_roots()
+    if not target:
+        return [], roots
+    hit = _FOLDER_CACHE.get(target)
+    if hit and (time.time() - hit[0]) < 120:
+        return hit[1], roots
+    exact, starts = [], []
+    t0 = time.time()
+    for root in roots:
+        if time.time() - t0 > budget:
+            break
+        base = root.rstrip("\\").count(os.sep)
+        for dirpath, dirnames, _files in os.walk(root, topdown=True):
+            if time.time() - t0 > budget:
+                break
+            if dirpath.count(os.sep) - base >= max_depth:
+                dirnames[:] = []
+                continue
+            keep = []
+            for d in dirnames:
+                nd = ar_norm(d)
+                full = os.path.join(dirpath, d)
+                if nd == target:
+                    exact.append(full)
+                elif nd.startswith(target) and len(nd) <= len(target) + 14:
+                    starts.append(full)
+                if nd in SYSTEM_DIRS:
+                    continue
+                keep.append(d)
+            dirnames[:] = keep
+
+    def key(path):
+        nm = ar_norm(os.path.basename(path))
+        sysd = 1 if any(ar_norm(x) in SYSTEM_DIRS for x in path.split(os.sep)) else 0
+        pref = 0 if nm in PREFERRED else 1
+        return (sysd, pref, path.rstrip("\\").count(os.sep), path.lower())
+
+    hits = sorted(set(exact), key=key)
+    seen = set(hits)
+    for path in sorted(set(starts), key=key):
+        if path not in seen:
+            hits.append(path)
+            seen.add(path)
+    hits = hits[:cap]
+    _FOLDER_CACHE[target] = (time.time(), hits)
+    return hits, roots
+
+
+def find_programs(name):
+    target = ar_norm(name)
+    if not target:
+        return []
+    dirs = []
+    pd = os.environ.get("ProgramData")
+    ad = os.environ.get("APPDATA")
+    if pd:
+        dirs.append(os.path.join(pd, "Microsoft", "Windows", "Start Menu", "Programs"))
+    if ad:
+        dirs.append(os.path.join(ad, "Microsoft", "Windows", "Start Menu", "Programs"))
+    exact, starts = [], []
+    for base in dirs:
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _dirnames, files in os.walk(base):
+            for f in files:
+                if not f.lower().endswith(".lnk"):
+                    continue
+                nm = ar_norm(os.path.splitext(f)[0])
+                full = os.path.join(dirpath, f)
+                if nm == target:
+                    exact.append(full)
+                elif nm.startswith(target):
+                    starts.append(full)
+    return exact + starts
+
+
+def _drive_from(words):
+    idx = None
+    for i, x in enumerate(words):
+        if x in DRIVE_WORDS or _strip_al(x) in DRIVE_WORDS:
+            idx = i
+            break
+    if idx is not None:
+        cands = words[idx + 1:]
+    elif len(words) <= 3 and words[0] in VERB_OPEN:
+        cands = words[1:]
+    else:
+        cands = []
+    for x in cands:
+        if len(x) == 1 and "a" <= x <= "z":
+            return x
+        if x in LETTERS:
+            return LETTERS[x]
+    return None
+
+
+def _folder_name(words):
+    marks = ("فولدر", "فولدرز", "فولدرات", "مجلد", "مجلدات", "folder", "folders")
+    for i, x in enumerate(words):
+        if x in marks or _strip_al(x) in marks:
+            rest = [y for y in words[i + 1:]
+                    if y not in ("اللي", "اسمه", "اسمها", "بتاع", "بتاعت", "ال")]
+            if rest:
+                return " ".join(rest)
+    return None
+
+
+def _after_verb(words):
+    if len(words) > 1 and words[0] in VERB_OPEN:
+        return " ".join(words[1:])
+    return None
+
+
+SHELL_DIRS = ("Desktop", "Documents", "Downloads")
+
+
+def _user_dir(name):
+    home = os.path.expanduser("~")
+    for cand in (name, name.lower()):
+        path = os.path.join(home, cand)
+        if os.path.isdir(path):
+            return path
+    return None
+
+
+def _search_roots(where):
+    if where == "desktop":
+        d = _user_dir("Desktop")
+        return [d] if d else []
+    if isinstance(where, tuple) and where[0] == "drive":
+        return [where[1].upper() + ":\\"]
+    roots = []
+    for nm in SHELL_DIRS:
+        d = _user_dir(nm)
+        if d:
+            roots.append(d)
+    roots.extend(fixed_roots())
+    out = []
+    for r in roots:
+        if r and r not in out:
+            out.append(r)
+    return out
+
+
+def find_items(name, where=None, want="any", budget=5.0, max_depth=5, cap=8):
+    target = ar_norm(name)
+    roots = _search_roots(where)
+    if not target or not roots:
+        return [], roots
+    cache_key = "item:%s:%s:%s" % (target, where, want)
+    hit = _FOLDER_CACHE.get(cache_key)
+    if hit and (time.time() - hit[0]) < 120:
+        return hit[1], roots
+
+    exact, starts = [], []
+    t0 = time.time()
+    for root in roots:
+        if time.time() - t0 > budget:
+            break
+        base = root.rstrip("\\").count(os.sep)
+        for dirpath, dirnames, files in os.walk(root, topdown=True):
+            if time.time() - t0 > budget:
+                break
+            if dirpath.count(os.sep) - base >= max_depth:
+                dirnames[:] = []
+                continue
+            keep = []
+            for d in dirnames:
+                nd = ar_norm(d)
+                full = os.path.join(dirpath, d)
+                if want in ("any", "dir"):
+                    if nd == target:
+                        exact.append(full)
+                    elif nd.startswith(target) and len(nd) <= len(target) + 14:
+                        starts.append(full)
+                if nd in SYSTEM_DIRS:
+                    continue
+                keep.append(d)
+            dirnames[:] = keep
+            if want in ("any", "file"):
+                for f in files:
+                    stem = os.path.splitext(f)[0]
+                    nf = ar_norm(f)
+                    if nf == target or ar_norm(stem) == target:
+                        exact.append(os.path.join(dirpath, f))
+                    elif nf.startswith(target) and len(nf) <= len(target) + 14:
+                        starts.append(os.path.join(dirpath, f))
+
+    shell = set()
+    for nm in SHELL_DIRS:
+        d = _user_dir(nm)
+        if d:
+            shell.add(d.rstrip("\\").lower())
+
+    def key(path):
+        parent = os.path.dirname(path).rstrip("\\").lower()
+        pref = 0 if parent in shell else 1
+        sysd = 1 if any(ar_norm(x) in SYSTEM_DIRS for x in path.split(os.sep)) else 0
+        return (pref, sysd, path.rstrip("\\").count(os.sep), path.lower())
+
+    hits = sorted(set(exact), key=key)
+    seen = set(hits)
+    for path in sorted(set(starts), key=key):
+        if path not in seen:
+            hits.append(path)
+            seen.add(path)
+    hits = hits[:cap]
+    _FOLDER_CACHE[cache_key] = (time.time(), hits)
+    return hits, roots
+
+
+def _full_path(raw):
+    m = re.search(r"[A-Za-z]:[\\/]", raw)
+    if not m:
+        return None
+    cand = raw[m.start():].strip().strip('"').strip("'")
+    cand = cand.rstrip(" .،؛")
+    return cand or None
+
+
+FILE_MARKS = ("ملف", "ملفات", "file", "files")
+STOP_WORDS = ("في", "من", "على", "علي", "سطح", "المكتب", "اللي", "الملف",
+              "الملفات", "بارتيشن", "درايف", "قرص")
+
+
+def _file_query(words, text):
+    if not any(w in FILE_MARKS or _strip_al(w) in FILE_MARKS for w in words):
+        return None
+    name = None
+    for i, x in enumerate(words):
+        if x in ("اسمه", "اسمها", "باسم", "name", "called"):
+            name = " ".join(words[i + 1:])
+            break
+    if not name:
+        for i, x in enumerate(words):
+            if x in FILE_MARKS or _strip_al(x) in FILE_MARKS:
+                name = " ".join([y for y in words[i + 1:] if y not in STOP_WORDS])
+                break
+    if not name:
+        return None
+    where = None
+    if ("سطح" in words and "المكتب" in words) or "desktop" in text:
+        where = "desktop"
+    else:
+        drv = _drive_from(words)
+        if drv:
+            where = ("drive", drv)
+    return {"name": name, "where": where}
+
+
+def _named_item(words):
+    for i, x in enumerate(words):
+        if x in ("اسمه", "اسمها", "باسم"):
+            rest = [y for y in words[i + 1:] if y != "اللي"]
+            if rest:
+                return " ".join(rest)
+    return None
+
+
+def parse_command(text):
+    raw = str(text or "").strip()
+    n = ar_norm(raw)
+    if not n:
+        return {"kind": "none", "heard": raw}
+    w = n.split()
+
+    def sub(*a):
+        return any(x in n for x in a)
+
+    path = _full_path(raw)
+    if path:
+        return {"kind": "path", "heard": raw, "path": path,
+                "label": "بفتح: " + path}
+
+    fq = _file_query(w, n)
+    if fq:
+        return {"kind": "file", "heard": raw, "name": fq["name"],
+                "where": fq["where"],
+                "label": "بدور على ملف: " + fq["name"]}
+
+    if sub("فك الكتم", "شغل الصوت", "رجع الصوت", "unmute", "الصوت يرجع"):
+        return {"kind": "cmd", "heard": raw, "label": "بشغّل الصوت",
+                "data": {"cmd": "mute_set", "muted": False}}
+    if sub("كتم", "اسكت", "اقفل الصوت", "mute"):
+        return {"kind": "cmd", "heard": raw, "label": "بكتم الصوت",
+                "data": {"cmd": "mute_set", "muted": True}}
+    if sub("وقف الموسيقي", "وقف الاغنيه", "وقف الفيديو", "شغل الموسيقي",
+           "شغل الاغنيه", "شغل الفيديو", "كمل", "play", "pause", "بلاي"):
+        return {"kind": "cmd", "heard": raw, "label": "تشغيل / إيقاف الميديا",
+                "data": {"cmd": "media", "media": "play_pause"}}
+    if sub("اللي بعده", "التالي", "بعد كده", "next track", "next"):
+        return {"kind": "cmd", "heard": raw, "label": "اللي بعده",
+                "data": {"cmd": "media", "media": "next"}}
+    if sub("اللي قبله", "السابق", "قبله", "previous", "prev"):
+        return {"kind": "cmd", "heard": raw, "label": "اللي قبله",
+                "data": {"cmd": "media", "media": "prev"}}
+    if sub("علي الصوت", "علي صوت", "ارفع الصوت", "زود الصوت", "الصوت اعلي",
+           "اعلي الصوت", "volume up"):
+        return {"kind": "cmd", "heard": raw, "label": "الصوت أعلى",
+                "data": {"cmd": "volume_step", "delta": 5}}
+    if sub("وطي", "نزل الصوت", "قلل الصوت", "اخفض", "اوطي", "الصوت اوطا",
+           "volume down"):
+        return {"kind": "cmd", "heard": raw, "label": "الصوت أوطى",
+                "data": {"cmd": "volume_step", "delta": -5}}
+    if sub("مشغل الميديا", "مشغل الفيديو", "الميديا بلاير", "media player",
+           "مشغل الموسيقي"):
+        return {"kind": "cmd", "heard": raw, "label": "بفتح مشغل الميديا",
+                "data": {"cmd": "open", "target": "player"}}
+    if sub("جوجل", "قوقل", "google"):
+        return {"kind": "cmd", "heard": raw, "label": "بفتح جوجل",
+                "data": {"cmd": "open", "target": "https://www.google.com"}}
+    if sub("المتصفح", "البراوزر", "براوزر", "browser", "الانترنت"):
+        return {"kind": "cmd", "heard": raw, "label": "بفتح المتصفح",
+                "data": {"cmd": "open", "target": "browser"}}
+    if sub("ماي كمبيوتر", "ماي كومبيوتر", "my computer", "this pc",
+           "جهاز الكمبيوتر", "الكمبيوتر", "الملفات"):
+        return {"kind": "cmd", "heard": raw, "label": "بفتح ماي كمبيوتر",
+                "data": {"cmd": "open", "target": "shell:MyComputerFolder"}}
+
+    drive = _drive_from(w)
+    if drive:
+        return {"kind": "drive", "heard": raw, "drive": drive,
+                "label": "بفتح بارتيشن " + drive.upper()}
+    name = _folder_name(w)
+    if name:
+        return {"kind": "folder", "heard": raw, "name": name,
+                "label": "بدور على فولدر: " + name}
+    name = _named_item(w)
+    if name:
+        return {"kind": "item", "heard": raw, "name": name, "where": None,
+                "label": "بدور على: " + name}
+    name = _after_verb(w)
+    if name:
+        return {"kind": "program", "heard": raw, "name": name,
+                "label": "بفتح: " + name}
+    return {"kind": "none", "heard": raw}
+
+
+def run_say(pc, text):
+    p = parse_command(text)
+    kind = p.get("kind")
+    heard = p.get("heard", text)
+    if kind == "none":
+        return {"ok": False, "heard": heard,
+                "error": "مش فاهم الطلب. جرب: افتح ماي كمبيوتر، افتح بارتيشن دي، "
+                         "افتح فولدر أفلام، افتح جوجل، علي الصوت، وطي الصوت."}
+    if kind == "cmd":
+        msg = run_action(pc, dict(p["data"]))
+        return {"ok": True, "heard": heard, "label": p["label"], "say": msg}
+    if kind == "drive":
+        target = p["drive"].upper() + ":\\"
+        if not os.path.exists(target):
+            return {"ok": False, "heard": heard,
+                    "error": "مفيش بارتيشن اسمه %s على الكمبيوتر" % target}
+        pc.open(target)
+        return {"ok": True, "heard": heard, "label": p["label"], "say": "بيفتح"}
+    if kind == "path":
+        path = p["path"]
+        if not os.path.exists(path):
+            return {"ok": False, "heard": heard,
+                    "error": "المسار ده مش موجود: " + path}
+        pc.open(path)
+        return {"ok": True, "heard": heard, "label": "بفتح: " + path,
+                "say": "بيفتح"}
+    if kind in ("folder", "file", "item"):
+        name = p.get("name") or ""
+        if kind == "folder" and ar_norm(name) in ("ويندوز", "windows"):
+            path = os.environ.get("SystemRoot") or "C:\\Windows"
+            pc.open(path)
+            return {"ok": True, "heard": heard, "label": "بفتح " + path,
+                    "say": "بيفتح"}
+        want = {"folder": "dir", "file": "file", "item": "any"}[kind]
+        hits, roots = find_items(name, where=p.get("where"), want=want)
+        if not hits:
+            return {"ok": False, "heard": heard,
+                    "label": "مفيش حاجة اسمها " + name,
+                    "error": "مفيش حاجة بالاسم ده. دورت في: " + " ، ".join(roots)}
+        exacts = []
+        tn = ar_norm(name)
+        for h in hits:
+            base = os.path.basename(h.rstrip("\\"))
+            if ar_norm(base) == tn or ar_norm(os.path.splitext(base)[0]) == tn:
+                exacts.append(h)
+        if len(exacts) == 1:
+            pc.open(exacts[0])
+            return {"ok": True, "heard": heard, "label": "بفتح: " + exacts[0],
+                    "say": "بيفتح"}
+        if len(hits) == 1:
+            pc.open(hits[0])
+            return {"ok": True, "heard": heard, "label": "بفتح: " + hits[0],
+                    "say": "بيفتح"}
+        choices = []
+        for h in hits:
+            nm = os.path.basename(h.rstrip("\\")) or h
+            choices.append({"label": nm + "\n" + h, "path": h})
+        return {"ok": True, "heard": heard,
+                "label": "لقيت %d حاجة بالاسم ده - اختار واحد" % len(hits),
+                "choices": choices}
+    if kind == "program":
+        name = p["name"]
+        alias = PROGRAM_ALIASES.get(ar_norm(name))
+        if alias:
+            pc.open(alias)
+            return {"ok": True, "heard": heard, "label": "بفتح " + name, "say": "بيفتح"}
+        hits = find_programs(name)
+        if hits:
+            pc.open(hits[0])
+            return {"ok": True, "heard": heard,
+                    "label": "بفتح " + os.path.splitext(os.path.basename(hits[0]))[0],
+                    "say": "بيفتح"}
+        pc.open(name)
+        return {"ok": True, "heard": heard, "label": p["label"], "say": "بيفتح"}
+    return {"ok": False, "heard": heard, "error": "مش فاهم الطلب"}
+
+
 def run_action(pc, data):
     cmd = str(data.get("cmd") or "").strip().lower()
     if cmd == "move":
@@ -2352,6 +2915,38 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
         except Exception:
             self._json(400, {"ok": False, "error": "طلب مش مفهوم"})
+            return
+
+        cmd0 = str(data.get("cmd") or "").strip().lower()
+        if cmd0 == "say":
+            if app.check_pin(data.get("pin")) != "ok":
+                self._json(403, {"ok": False, "auth": True, "error": "الرقم غلط"})
+                return
+            try:
+                out = run_say(app.pc, data.get("text"))
+            except ActionError as exc:
+                out = {"ok": False, "error": str(exc)}
+            except Exception as exc:
+                out = {"ok": False, "error": "حصل خطأ: %s" % exc}
+            app.hits += 1
+            app.last = "%s  (%s)" % (out.get("label") or out.get("error") or "",
+                                     time.strftime("%H:%M:%S"))
+            self._json(200, out)
+            return
+        if cmd0 == "open_path":
+            if app.check_pin(data.get("pin")) != "ok":
+                self._json(403, {"ok": False, "auth": True, "error": "الرقم غلط"})
+                return
+            path = str(data.get("path") or "")
+            if not path or not os.path.isdir(path):
+                self._json(200, {"ok": False, "error": "المسار ده مش موجود"})
+                return
+            try:
+                app.pc.open(path)
+            except ActionError as exc:
+                self._json(200, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "say": "بيفتح", "label": "بفتح " + path})
             return
 
         res = app.check_pin(data.get("pin"))
