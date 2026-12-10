@@ -17,7 +17,9 @@
 """
 
 import argparse
+import base64
 import ctypes
+import hashlib
 import difflib
 import json
 import os
@@ -25,10 +27,12 @@ import random
 import re
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -92,7 +96,7 @@ PHONE_UI = """<!DOCTYPE html>
   .danger{background:#7f1d1d;border-color:#991b1b}
   .on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
 
-  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;
     background:var(--card);border:1px solid var(--line);border-radius:13px;
     padding:4px;flex:0 0 auto;height:40px}
   .tab{min-height:0;height:100%;font-size:13px;font-weight:700;
@@ -215,8 +219,26 @@ PHONE_UI = """<!DOCTYPE html>
   body.rot .kbar{flex:0 0 40px;flex-direction:row;width:auto;padding:0 1px}
   body.short .brand{display:none}
   body.fs .brand{display:none}
-  body.fs .kbar{flex:0 0 12px;width:12px;overflow:hidden}
-  body.fs.strip .kbar{flex:0 0 40px;width:40px;overflow:visible}
+  body.fs .kbdrot{flex-direction:column}
+  body.fs .kbar{flex:0 0 40px;width:auto;flex-direction:row;padding:0 1px;
+    overflow:visible}
+  .scwrap{flex:1;min-height:0;background:#000;border:1px solid #1a1a26;
+    border-radius:12px;overflow:hidden;position:relative}
+  #scimg{width:100%;height:100%;object-fit:contain;display:block}
+  .sctop{display:flex;gap:6px;flex:0 0 34px;align-items:stretch}
+  .sctop button{flex:1 1 0;font-size:12px}
+  .scfps{flex:0 0 96px;display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:#7dd3fc;background:#0b1220;border:1px solid #1e3a5f;
+    border-radius:9px}
+  .scnote{flex:0 0 auto;font-size:10px;color:#71717a;text-align:center}
+  .vsecure{flex:0 0 auto;background:#2a1a05;border:1px solid #f59e0b;
+    border-radius:11px;padding:7px 9px;font-size:12px;color:#ffe9c2;
+    display:flex;flex-direction:column;gap:5px}
+  .vsecure button{background:#b45309;border-color:#f59e0b;color:#fff;
+    font-size:12px;height:30px}
+  .airrow{display:flex;gap:6px;flex:0 0 34px;align-items:stretch}
+  .airrow button{flex:0 0 78px;font-size:12px}
+  .airrow input[type=range]{flex:1;min-width:0}
   #stripBtn{flex:0 0 22px;font-size:12px;padding:0;background:#111827;
     border-color:#243044;color:#9fb6d4}
   #fsBtn{flex:0 0 50px;font-size:20px;font-weight:700;color:#eaf9ff;
@@ -378,6 +400,7 @@ PHONE_UI = """<!DOCTYPE html>
   <nav class="tabs" role="tablist">
     <button type="button" class="tab on" data-tab="mouse" role="tab" aria-selected="true">الماوس</button>
     <button type="button" class="tab" data-tab="keys" role="tab" aria-selected="false">الكيبورد</button>
+    <button type="button" class="tab" data-tab="screen" role="tab" aria-selected="false">الشاشة</button>
     <button type="button" class="tab" data-tab="voice" role="tab" aria-selected="false">الصوت</button>
     <button type="button" class="tab" data-tab="more" role="tab" aria-selected="false">المزيد</button>
   </nav>
@@ -410,6 +433,12 @@ PHONE_UI = """<!DOCTYPE html>
         <button type="button" id="speedSlow">أبطأ</button>
         <button type="button" id="speedMid" class="on">متوسطة</button>
         <button type="button" id="speedFast">أسرع</button>
+      </div>
+
+      <div class="airrow">
+        <button type="button" id="airBtn">هواء</button>
+        <input type="range" id="airSens" min="1" max="10" step="1" value="4">
+        <button type="button" id="airZero">تصفير</button>
       </div>
 
       <div class="openrow">
@@ -461,8 +490,22 @@ PHONE_UI = """<!DOCTYPE html>
       </div>
     </section>
 
+    <section class="page" data-panel="screen" hidden>
+      <div class="sctop">
+        <button type="button" id="scLow" class="on">خفيف</button>
+        <button type="button" id="scMid">متوسط</button>
+        <div class="scfps" id="scfps">-- fps</div>
+      </div>
+      <div class="scwrap"><img id="scimg" alt=""></div>
+      <div class="scnote">أقل fps وأصغر حجم = الفون بيسخن أقل. دوس على الصورة = كليك، واسحب = حرّك الماوس.</div>
+    </section>
+
     <section class="page" data-panel="voice" hidden>
       <div class="vwrap">
+        <div class="vsecure" id="vsecure" hidden>
+          <span>الميك مش بيشتغل على اللينك ده لأنه مش آمن. افتح النسخة الآمنة.</span>
+          <button type="button" id="vsecureBtn">افتح النسخة اللي فيها المايك</button>
+        </div>
         <button type="button" class="micbtn" id="micBtn" aria-label="اتكلم">
           <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="#dbeafe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="2.5" width="6" height="11" rx="3"></rect>
@@ -521,7 +564,7 @@ PHONE_UI = """<!DOCTYPE html>
   var ballEl = document.getElementById("ball");
   var tabBtns = document.querySelectorAll("[data-tab]");
   var panels = document.querySelectorAll("[data-panel]");
-  var TABS = ["mouse", "keys", "voice", "more"];
+  var TABS = ["mouse", "keys", "screen", "voice", "more"];
   var current = "mouse";
 
   function say(msg){
@@ -594,7 +637,8 @@ PHONE_UI = """<!DOCTYPE html>
     try { localStorage.setItem("pcctl_tab", name); } catch(e){}
     if(name === "mouse"){ startVolPoll(); } else { stopVolPoll(); }
     updateRot();
-    if(name === "keys" && !isFull()){ goFull(); }
+    if(name === "screen"){ screenStart(); } else { screenStop(); }
+    if(name !== "mouse"){ airStop(); }
     if(name === "keys"){
       var seen = null;
       try { seen = localStorage.getItem("pcctl_fshint"); } catch(e){}
@@ -713,7 +757,8 @@ PHONE_UI = """<!DOCTYPE html>
     ballEl.style.transform = "translate(" + ox + "px," + oy + "px)";
 
     var now = Date.now();
-    if(now - lastFlush >= 16){ lastFlush = now; flushPad(); }
+    if(wsReady){ flushPad(); }
+    else if(now - lastFlush >= 16){ lastFlush = now; flushPad(); }
   }
 
   /* مكان الماوس على الكمبيوتر بنسبة 0..1، وطلب واحد بس في الطريق */
@@ -727,6 +772,172 @@ PHONE_UI = """<!DOCTYPE html>
       if(!vPos){ vx = sw / 2; vy = sh / 2; vPos = true; }
     }
   }
+
+  /* ---------------- WebSocket (ماوس + شاشة) ---------------- */
+  var ws = null, wsReady = false, wsTries = 0;
+
+  function wsUrl(){
+    var proto = (location.protocol === "https:") ? "wss:" : "ws:";
+    var port = parseInt(location.port || "8765", 10) + 2;
+    return proto + "//" + location.hostname + ":" + port + "/ws?pin=" +
+           encodeURIComponent(PIN);
+  }
+
+  function wsConnect(){
+    if(ws || !PIN){ return; }
+    try { ws = new WebSocket(wsUrl()); } catch(e){ ws = null; return; }
+    ws.binaryType = "arraybuffer";
+    ws.onopen = function(){
+      wsReady = true;
+      wsTries = 0;
+      if(current === "screen"){ screenStart(); }
+    };
+    ws.onclose = function(){
+      wsReady = false;
+      ws = null;
+      if(wsTries++ < 20){ window.setTimeout(wsConnect, 3000); }
+    };
+    ws.onerror = function(){ wsReady = false; };
+    ws.onmessage = function(ev){ onWsMessage(ev); };
+  }
+
+  function wsSendBin(kind, x, y){
+    if(!wsReady || !ws){ return false; }
+    try {
+      var buf = new ArrayBuffer(5);
+      var dv = new DataView(buf);
+      dv.setUint8(0, kind);
+      dv.setUint16(1, Math.round(x * 65535));
+      dv.setUint16(3, Math.round(y * 65535));
+      ws.send(buf);
+      return true;
+    } catch(e){ return false; }
+  }
+
+  function wsSendText(obj){
+    if(!wsReady || !ws){ return false; }
+    try { ws.send(JSON.stringify(obj)); return true; } catch(e){ return false; }
+  }
+
+  /* ---------------- الشاشة ---------------- */
+  var scW = 480, scFps = 2, scCount = 0, scTick = 0, scUrl = null, scOn = false;
+  var scImg = document.getElementById("scimg");
+  var scFpsEl = document.getElementById("scfps");
+
+  function onWsMessage(ev){
+    if(typeof ev.data === "string"){ return; }
+    var buf = ev.data;
+    var bytes = new Uint8Array(buf);
+    if(!bytes.length){ return; }
+    if(bytes[0] === 0x11){
+      var blob = new Blob([bytes.subarray(1)], {type: "image/png"});
+      var url = URL.createObjectURL(blob);
+      var old = scUrl;
+      scUrl = url;
+      if(scImg){
+        scImg.onload = function(){ if(old){ URL.revokeObjectURL(old); } };
+        scImg.src = url;
+      }
+      scCount++;
+    }
+  }
+
+  function screenStart(){
+    if(!PIN){ return; }
+    if(!wsReady){ wsConnect(); return; }
+    scOn = true;
+    wsSendText({t: "screen", on: true, w: scW, fps: scFps});
+    if(!scTick){
+      scTick = window.setInterval(function(){
+        if(scFpsEl){ scFpsEl.textContent = scCount + " fps"; }
+        scCount = 0;
+      }, 2000);
+    }
+  }
+
+  function screenStop(){
+    scOn = false;
+    if(wsReady){ wsSendText({t: "screen", on: false}); }
+    if(scTick){ window.clearInterval(scTick); scTick = 0; }
+    if(scFpsEl){ scFpsEl.textContent = "-- fps"; }
+  }
+
+  (function(){
+    var low = document.getElementById("scLow");
+    var mid = document.getElementById("scMid");
+    if(low){ low.addEventListener("click", function(){
+      scW = 480; scFps = 2; low.className = "on"; mid.className = "";
+      screenStop(); screenStart();
+    }); }
+    if(mid){ mid.addEventListener("click", function(){
+      scW = 720; scFps = 4; mid.className = "on"; low.className = "";
+      screenStop(); screenStart();
+    }); }
+    if(scImg){
+      scImg.addEventListener("click", function(ev){
+        var r = scImg.getBoundingClientRect();
+        if(!r.width || !r.height){ return; }
+        var x = (ev.clientX - r.left) / r.width;
+        var y = (ev.clientY - r.top) / r.height;
+        if(x < 0 || x > 1 || y < 0 || y > 1){ return; }
+        wsSendBin(2, x, y);
+      });
+    }
+  })();
+
+  /* ---------------- 4) ماوس الهواء ---------------- */
+  var airOn = false, airLast = null, airSensEl = document.getElementById("airSens");
+
+  function airSens(){ return airSensEl ? (parseInt(airSensEl.value, 10) || 4) * 0.9 : 4; }
+
+  function airHandler(ev){
+    if(!airOn){ return; }
+    if(ev.gamma === null || ev.beta === null){ return; }
+    if(!airLast){ airLast = {g: ev.gamma, b: ev.beta}; return; }
+    var dg = ev.gamma - airLast.g;
+    var db = ev.beta - airLast.b;
+    airLast = {g: ev.gamma, b: ev.beta};
+    if(Math.abs(dg) < 0.25 && Math.abs(db) < 0.25){ return; }
+    var k = airSens();
+    vx += dg * k * 6;
+    vy += db * k * 6;
+    if(sw > 0 && sh > 0){
+      if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
+      if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
+      if(!wsSendBin(1, vx / sw, vy / sh)){ queueMove(); }
+    }
+  }
+
+  function airStart(){
+    if(airOn){ return; }
+    if(typeof DeviceOrientationEvent === "undefined"){
+      say("الفون ده مش بيدعم الحساس. جرّب من لينك https.");
+      return;
+    }
+    airOn = true;
+    airLast = null;
+    window.addEventListener("deviceorientation", airHandler);
+    say("ماوس الهواء شغال. حرّك الفون.");
+  }
+
+  function airStop(){
+    if(!airOn){ return; }
+    airOn = false;
+    window.removeEventListener("deviceorientation", airHandler);
+  }
+
+  (function(){
+    var b = document.getElementById("airBtn");
+    var z = document.getElementById("airZero");
+    if(b){ b.addEventListener("click", function(){
+      if(airOn){ airStop(); b.className = ""; say("ماوس الهواء وقف"); }
+      else { airStart(); b.className = "on"; }
+    }); }
+    if(z){ z.addEventListener("click", function(){
+      airLast = null;
+      say("اتصفّر");
+    }); }
+  })();
 
   /* سقف صارم: 60 طلب في الثانية بالكتير من الصفحة كلها */
   var reqStamps = [], REQ_MAX = 60;
@@ -766,6 +977,7 @@ PHONE_UI = """<!DOCTYPE html>
     accX = 0; accY = 0;
     if(vx < 0){ vx = 0; } else if(vx > sw){ vx = sw; }
     if(vy < 0){ vy = 0; } else if(vy > sh){ vy = sh; }
+    if(sw > 0 && sh > 0 && wsSendBin(1, vx / sw, vy / sh)){ return; }
     queueMove();
   }
 
@@ -1533,6 +1745,25 @@ PHONE_UI = """<!DOCTYPE html>
   var vchoicesEl = document.getElementById("vchoices");
   var vmicEl = document.getElementById("vmic");
 
+  (function(){
+    var box = document.getElementById("vsecure");
+    var btn = document.getElementById("vsecureBtn");
+    if(!box){ return; }
+    if(location.protocol !== "https:"){
+      box.hidden = false;
+      if(btn){
+        btn.addEventListener("click", function(){
+          var port = parseInt(location.port || "80", 10);
+          var secure = Math.max(1, port - 1);
+          location.href = "https://" + location.hostname + ":" + secure +
+                          "/?pin=" + encodeURIComponent(PIN);
+        });
+      }
+    } else {
+      box.hidden = true;
+    }
+  })();
+
   function micStatus(){
     if(!vmicEl){ return; }
     var https = (window.location.protocol === "https:");
@@ -2291,11 +2522,16 @@ class _INPUT(ctypes.Structure):
 
 
 _user32 = None
+_gdi32 = None
 if IS_WIN:
     try:
         _user32 = ctypes.WinDLL("user32", use_last_error=True)
     except Exception:
         _user32 = None
+    try:
+        _gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    except Exception:
+        _gdi32 = None
 
 
 def _key_in(vk=0, scan=0, flags=0):
@@ -2455,6 +2691,93 @@ def audio_set_mute(muted):
 
 class ActionError(Exception):
     pass
+
+
+class _BITMAPINFOHEADER(ctypes.Structure):
+    _fields_ = [("biSize", ctypes.c_uint32), ("biWidth", ctypes.c_int32),
+                ("biHeight", ctypes.c_int32), ("biPlanes", ctypes.c_uint16),
+                ("biBitCount", ctypes.c_uint16), ("biCompression", ctypes.c_uint32),
+                ("biSizeImage", ctypes.c_uint32),
+                ("biXPelsPerMeter", ctypes.c_int32),
+                ("biYPelsPerMeter", ctypes.c_int32),
+                ("biClrUsed", ctypes.c_uint32),
+                ("biClrImportant", ctypes.c_uint32)]
+
+
+class _BITMAPINFO(ctypes.Structure):
+    _fields_ = [("bmiHeader", _BITMAPINFOHEADER),
+                ("bmiColors", ctypes.c_uint32 * 3)]
+
+
+SRCCOPY = 0x00CC0020
+HALFTONE = 4
+DIB_RGB_COLORS = 0
+
+
+def png_encode(width, height, rgb):
+    """PNG من بيانات RGB خام (من غير أي مكتبات زيادة)."""
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data +
+                struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+    stride = width * 3
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        raw += rgb[y * stride:(y + 1) * stride]
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) +
+            chunk(b"IDAT", zlib.compress(bytes(raw), 1)) + chunk(b"IEND", b""))
+
+
+def capture_png(maxw):
+    """صورة من شاشة الكمبيوتر، مصغّرة لعرض maxw، PNG."""
+    if _user32 is None or _gdi32 is None:
+        raise ActionError("صورة الشاشة شغالة على ويندوز بس")
+    sw, sh = screen_size()
+    if sw <= 0 or sh <= 0:
+        raise ActionError("مش قادر أعرف مقاس الشاشة")
+    maxw = int(maxw or 640)
+    if maxw < 160:
+        maxw = 160
+    if maxw > sw:
+        maxw = sw
+    w = maxw
+    h = int(round(float(sh) * w / float(sw)))
+    if h < 2:
+        h = 2
+    hdc = _user32.GetDC(0)
+    mdc = _gdi32.CreateCompatibleDC(hdc)
+    bmp = _gdi32.CreateCompatibleBitmap(hdc, w, h)
+    old = _gdi32.SelectObject(mdc, bmp)
+    try:
+        _gdi32.SetStretchBltMode(mdc, HALFTONE)
+        _gdi32.StretchBlt(mdc, 0, 0, w, h, hdc, 0, 0, sw, sh, SRCCOPY)
+        bi = _BITMAPINFO()
+        bi.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
+        bi.bmiHeader.biWidth = w
+        bi.bmiHeader.biHeight = -h
+        bi.bmiHeader.biPlanes = 1
+        bi.bmiHeader.biBitCount = 32
+        bi.bmiHeader.biCompression = 0
+        buf = ctypes.create_string_buffer(w * h * 4)
+        got = _gdi32.GetDIBits(mdc, bmp, 0, h, buf, ctypes.byref(bi),
+                               DIB_RGB_COLORS)
+        if not got:
+            raise ActionError("مش قادر أقرا صورة الشاشة")
+        src = buf.raw
+    finally:
+        try:
+            _gdi32.SelectObject(mdc, old)
+            _gdi32.DeleteObject(bmp)
+            _gdi32.DeleteDC(mdc)
+            _user32.ReleaseDC(0, hdc)
+        except Exception:
+            pass
+    out = bytearray(w * h * 3)
+    out[0::3] = src[2::4]
+    out[1::3] = src[1::4]
+    out[2::3] = src[0::4]
+    return png_encode(w, h, bytes(out))
 
 
 class _POINT(ctypes.Structure):
@@ -3748,6 +4071,247 @@ def run_action(pc, data):
 # ---------------------------------------------------------------------------
 
 
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+class WSConn(object):
+    """اتصال WebSocket بسيط: قراءة وكتابة الفريمات."""
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.buf = b""
+
+    def _fill(self, n):
+        while len(self.buf) < n:
+            try:
+                chunk = self.conn.recv(65536)
+            except Exception:
+                return False
+            if not chunk:
+                return False
+            self.buf += chunk
+        return True
+
+    def read(self, n):
+        if n <= 0:
+            return b""
+        if not self._fill(n):
+            return None
+        out = self.buf[:n]
+        self.buf = self.buf[n:]
+        return out
+
+    def frame(self):
+        head = self.read(2)
+        if not head:
+            return None
+        opcode = head[0] & 0x0F
+        masked = head[1] & 0x80
+        ln = head[1] & 0x7F
+        if ln == 126:
+            ext = self.read(2)
+            if ext is None:
+                return None
+            ln = struct.unpack(">H", ext)[0]
+        elif ln == 127:
+            ext = self.read(8)
+            if ext is None:
+                return None
+            ln = struct.unpack(">Q", ext)[0]
+        if ln > 2000000:
+            return None
+        mask = self.read(4) if masked else b"\x00\x00\x00\x00"
+        if mask is None:
+            return None
+        data = self.read(ln)
+        if data is None:
+            return None
+        if masked:
+            data = bytes(bytearray([data[i] ^ mask[i % 4] for i in range(len(data))]))
+        return opcode, data
+
+    def send(self, opcode, payload):
+        head = bytearray([0x80 | opcode])
+        n = len(payload)
+        if n < 126:
+            head.append(n)
+        elif n < 65536:
+            head.append(126)
+            head += struct.pack(">H", n)
+        else:
+            head.append(127)
+            head += struct.pack(">Q", n)
+        self.conn.sendall(bytes(head) + payload)
+
+    def close(self):
+        try:
+            self.conn.close()
+        except Exception:
+            pass
+
+
+class WSServer(threading.Thread):
+    """سيرفر WebSocket صغير: حركة الماوس وصورة الشاشة."""
+
+    def __init__(self, app, port, tls=False):
+        threading.Thread.__init__(self)
+        self.daemon = True
+        self.app = app
+        self.port = int(port)
+        self.tls = bool(tls)
+        self.stopping = False
+
+    def run(self):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            srv.bind(("0.0.0.0", self.port))
+            srv.listen(8)
+        except Exception:
+            return
+        if self.tls:
+            try:
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                here = os.path.dirname(os.path.abspath(__file__))
+                ctx.load_cert_chain(os.path.join(here, "cert.pem"),
+                                    os.path.join(here, "key.pem"))
+            except Exception:
+                return
+        while not self.stopping:
+            try:
+                conn, addr = srv.accept()
+            except Exception:
+                return
+            if self.tls:
+                try:
+                    conn = ctx.wrap_socket(conn, server_side=True)
+                except Exception:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    continue
+            threading.Thread(target=self.serve, args=(conn,),
+                             daemon=True).start()
+
+    def serve(self, conn):
+        ws = None
+        try:
+            ws = WSConn(conn)
+            req = b""
+            while b"\r\n\r\n" not in req:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    return
+                req += chunk
+                if len(req) > 16384:
+                    return
+            head, rest = req.split(b"\r\n\r\n", 1)
+            ws.buf = rest
+            text = head.decode("latin-1", "replace")
+            lines = text.split("\r\n")
+            first = lines[0].split(" ")
+            path = first[1] if len(first) > 1 else "/"
+            key = ""
+            for line in lines[1:]:
+                if line.lower().startswith("sec-websocket-key:"):
+                    key = line.split(":", 1)[1].strip()
+            qs = parse_qs(urlsplit(path).query)
+            if self.app.check_pin(qs.get("pin", [None])[0]) != "ok":
+                conn.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+                return
+            if not key:
+                conn.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
+                return
+            accept = base64.b64encode(
+                hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+            conn.sendall(("HTTP/1.1 101 Switching Protocols\r\n"
+                          "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                          "Sec-WebSocket-Accept: %s\r\n\r\n" % accept).encode())
+            self.loop(ws)
+        except Exception:
+            pass
+        finally:
+            if ws is not None:
+                ws.close()
+            else:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def loop(self, ws):
+        stop = threading.Event()
+        try:
+            while True:
+                got = ws.frame()
+                if got is None:
+                    break
+                opcode, data = got
+                if opcode == 0x8:
+                    break
+                if opcode == 0x9:
+                    ws.send(0xA, data)
+                    continue
+                if opcode == 0x2 and len(data) >= 5:
+                    kind = data[0]
+                    x = struct.unpack(">H", data[1:3])[0] / 65535.0
+                    y = struct.unpack(">H", data[3:5])[0] / 65535.0
+                    try:
+                        self.app.pc.move_abs(x, y)
+                        if kind == 0x02:
+                            self.app.pc.click("left", 1)
+                        elif kind == 0x03:
+                            self.app.pc.click("right", 1)
+                    except Exception:
+                        pass
+                    self.app.note_request()
+                    continue
+                if opcode == 0x1:
+                    try:
+                        msg = json.loads(data.decode("utf-8", "replace"))
+                    except Exception:
+                        continue
+                    if isinstance(msg, dict) and msg.get("t") == "screen":
+                        if msg.get("on"):
+                            width = int(msg.get("w") or 640)
+                            fps = float(msg.get("fps") or 3)
+                            if fps < 1:
+                                fps = 1
+                            if fps > 10:
+                                fps = 10
+                            threading.Thread(target=self.stream,
+                                             args=(ws, width, fps, stop),
+                                             daemon=True).start()
+                        else:
+                            stop.set()
+        finally:
+            stop.set()
+
+    def stream(self, ws, width, fps, stop):
+        gap = 1.0 / fps
+        while not stop.is_set():
+            t0 = time.time()
+            try:
+                png = capture_png(width)
+            except ActionError as exc:
+                try:
+                    ws.send(0x1, json.dumps({"t": "err", "say": str(exc)}).encode())
+                except Exception:
+                    pass
+                return
+            except Exception:
+                return
+            try:
+                ws.send(0x2, b"\x11" + png)
+            except Exception:
+                return
+            spent = time.time() - t0
+            wait = gap - spent
+            if wait > 0:
+                time.sleep(wait)
+
+
 class App(object):
     def __init__(self, pc, pin, port, ip):
         self.pc = pc
@@ -3764,6 +4328,7 @@ class App(object):
         self.req_stamps = []
         self.open_conns = 0
         self.stat_lock = threading.Lock()
+        self.tls_port = 0
 
     def note_request(self):
         now = time.time()
@@ -3785,11 +4350,17 @@ class App(object):
         except Exception:
             return 0.0
         return count / 5.0 if count else 0.0
-        self.tls_port = 0
 
     @property
     def url(self):
+        """اللينك الرئيسي: https لو الشهادة شغالة، وإلا http."""
+        if self.tls_port:
+            return "https://%s:%d" % (self.ip, self.tls_port)
         return "http://%s:%d" % (self.ip, self.port)
+
+    @property
+    def url_plain(self):
+        return "http://%s:%d" % (self.ip, self.port + 1)
 
     @property
     def url_with_pin(self):
@@ -3800,6 +4371,10 @@ class App(object):
         if not self.tls_port:
             return ""
         return "https://%s:%d" % (self.ip, self.tls_port)
+
+    @property
+    def url_plain_pin(self):
+        return "%s/?pin=%s" % (self.url_plain, self.pin)
 
     @property
     def url_https_pin(self):
@@ -4005,6 +4580,30 @@ class Handler(BaseHTTPRequestHandler):
         self._json(200, {"ok": True, "say": msg})
 
 
+def all_ips():
+    """كل عناوين IPv4 المحلية (الشبكة + هوت سبوت الفون لو موجود)."""
+    found = []
+    try:
+        import socket as _s
+        out = subprocess.run(["ipconfig"], capture_output=True, timeout=8)
+        text = out.stdout.decode("mbcs" if os.name == "nt" else "utf-8", "replace")
+        for line in text.splitlines():
+            line = line.strip()
+            for token in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", line):
+                if token.startswith("127.") or token.endswith(".255"):
+                    continue
+                if token not in found:
+                    found.append(token)
+    except Exception:
+        pass
+    if not found:
+        try:
+            found.append(lan_ip())
+        except Exception:
+            pass
+    return found
+
+
 def lan_ip():
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -4138,24 +4737,48 @@ def run_window(app, pc):
     mid = tkfont.Font(family="Segoe UI", size=17)
     small = tkfont.Font(family="Segoe UI", size=14)
 
-    tk.Label(root, text="الشاشة دي للكمبيوتر", font=mid,
-             bg="#0b0b0d", fg="#a1a1aa").pack(pady=(18, 4))
-    tk.Label(root, text="افتح اللينك ده من الفون (نفس الواي فاي)", font=mid,
-             bg="#0b0b0d", fg="#d4d4d8").pack(pady=(0, 10))
+    BG = "#07070a"
+    root.configure(bg=BG)
+    neon_small = tkfont.Font(family="Segoe UI", size=13, weight="bold")
+    neon_big = tkfont.Font(family="Segoe UI", size=26, weight="bold")
 
-    url_var = tk.StringVar(value=app.url_with_pin)
-    tls_var = tk.StringVar(
-        value=(app.url_https_pin or "الميك محتاج ملفات الشهادة (cert.pem و key.pem)"))
-    url_box = tk.Entry(root, textvariable=url_var, font=big, justify="left",
-                       bg="#15151a", fg="#f4f4f5", insertbackground="#f4f4f5",
-                       relief="flat", bd=12)
-    url_box.pack(fill="x", padx=24, pady=6)
+    # شريط البراند زي الفون
+    brand = tk.Frame(root, bg=BG, highlightthickness=1,
+                     highlightbackground="#38bdf8", bd=0)
+    brand.pack(fill="x", padx=26, pady=(18, 10))
+    tk.Label(brand, text="\"أبو نور\"", font=neon_small, bg=BG,
+             fg="#eaf9ff").pack(side="right", padx=10)
+    tk.Label(brand, text="وليد فتحي", font=neon_big, bg=BG,
+             fg="#ffffff").pack(side="right", padx=6)
+    tk.Label(brand, text="تصميم", font=neon_small, bg=BG,
+             fg="#bfe9ff").pack(side="right", padx=10)
 
-    tk.Label(root, text="لينك الميك (https):", font=mid, bg="#0b0b0d",
-             fg="#a1a1aa").pack(pady=(6, 0))
-    tk.Entry(root, textvariable=tls_var, font=("Consolas", 11), justify="left",
-             bg="#101018", fg="#8ef0b0", relief="flat", bd=8,
-             readonlybackground="#101018").pack(fill="x", padx=24, pady=4)
+    tk.Label(root, text="افتح اللينك ده من الفون (نفس الواي فاي، مفيش نت مطلوب)",
+             font=mid, bg=BG, fg="#d4d4d8").pack(pady=(2, 6))
+
+    link_box = tk.Frame(root, bg="#061018", highlightthickness=2,
+                        highlightbackground="#22c55e", bd=0)
+    link_box.pack(fill="x", padx=26, pady=4)
+    tk.Label(link_box, text="افتح ده", font=neon_small, bg="#061018",
+             fg="#22c55e").pack(anchor="e", padx=10, pady=(6, 0))
+    main_url = app.url_with_pin if app.tls_port else app.url_plain_pin
+    url_var = tk.StringVar(value=main_url)
+    url_box = tk.Entry(link_box, textvariable=url_var, font=big, justify="left",
+                       bg="#061018", fg="#7df7a8", insertbackground="#7df7a8",
+                       relief="flat", bd=10, readonlybackground="#061018")
+    url_box.pack(fill="x", padx=6, pady=(0, 6))
+
+    plain_var = tk.StringVar(value=app.url_plain_pin)
+    tk.Label(root, text="لو المتصفح رفض الشهادة (من غير ميك):",
+             font=small, bg=BG, fg="#71717a").pack(pady=(6, 0))
+    tk.Entry(root, textvariable=plain_var, font=("Consolas", 10), justify="left",
+             bg="#0b0b0d", fg="#8b8b98", relief="flat", bd=6,
+             readonlybackground="#0b0b0d").pack(fill="x", padx=26, pady=2)
+
+    ips = all_ips()
+    if len(ips) > 1:
+        tk.Label(root, text=("عناوين الكمبيوتر: " + "   ".join(ips)),
+                 font=("Consolas", 10), bg=BG, fg="#7dd3fc").pack(pady=(4, 0))
 
     mac_var = tk.StringVar(value=("MAC: " + (SETTINGS.get("mac") or "مش معروف")
                                   + "   (لازم يتظبط في الراوتر/البيوس للتنشيط)"))
@@ -4255,8 +4878,8 @@ def run_window(app, pc):
         app.lock_until = 0.0
         remember_pin(clean)
         pin_var.set(clean)
-        url_var.set(app.url_with_pin)
-        tls_var.set(app.url_https_pin or "")
+        url_var.set(app.url_with_pin if app.tls_port else app.url_plain_pin)
+        plain_var.set(app.url_plain_pin)
         status_var.set("الرقم اتغير")
         speak("الرقم الجديد " + " ".join(clean),
               "New code %s" % " ".join(clean))
@@ -4396,13 +5019,16 @@ def main(argv=None):
     pc = make_backend()
     ip = lan_ip()
     app = App(pc, pin, args.port, ip)
-    server = make_server(args.port, app)
-
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-
-    tls = make_tls_server(args.port + 1, app)
+    # البورت الأساسي عليه https (الميك)، والبورت اللي بعده http للاحتياط
+    tls = make_tls_server(args.port, app)
     if tls is not None:
         threading.Thread(target=tls.serve_forever, daemon=True).start()
+
+    server = make_server(args.port if tls is None else args.port + 1, app)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    WSServer(app, args.port + 2, tls is not None).start()
+    WSServer(app, args.port + 3, False).start()
 
     line = "=" * 62
     print(line)
