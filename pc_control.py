@@ -1926,11 +1926,13 @@ PHONE_UI = """<!DOCTYPE html>
 
   function inDeadZone(el){
     if(!el || !el.closest){ return false; }
-    return !!el.closest("#pad, #vol, #wheel, #kbd, input, textarea");
+    return !!el.closest("#pad, #vol, #wheel, #kbd, input, textarea, #scimg, .scwrap, .sctop, [data-panel=screen]");
   }
 
   document.addEventListener("touchstart", function(ev){
     if(ev.touches.length !== 1){ swipe = null; return; }
+    /* صفحة الشاشة ماسكة إيماءاتها كلها - مفيش تقليب تابات منها */
+    if(current === "screen"){ swipe = null; return; }
     if(inDeadZone(ev.target)){ swipe = null; return; }
     var t = ev.touches[0];
     swipe = {x: t.clientX, y: t.clientY, t: Date.now()};
